@@ -12,6 +12,10 @@ requires-python = ">=3.11"
 dependencies = [
     "beautifulsoup4>=4.15.0",
     "chromadb>=1.5.9",
+    "google-genai>=1.50,<3",
+    "jsonschema>=4,<5",
+    "mcp>=1.26,<2",
+    "pydantic>=2,<3",
     "pypdf>=6.21.4",
     "requests>=2.34.2",
     "sentence-transformers>=6.2.0",
