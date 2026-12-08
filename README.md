@@ -2,9 +2,11 @@
 
 Prototipe akademik **Sistem Pendukung Keputusan Berbasis AI untuk Prioritisasi dan Penanganan Insiden Jaringan Kampus**, mata kuliah 10S3001 Kecerdasan Buatan, Institut Teknologi Del.
 
-CERTAN mencakup prioritisasi insiden dengan UCS/FIFO (M1), penugasan teknisi menggunakan CSP (M2), dan basis pengetahuan dengan pencarian semantik (M3). Ketiganya masih berupa CLI terpisah; hasilnya merupakan rekomendasi untuk pemeriksaan manusia.
+CERTAN mencakup prioritisasi insiden dengan UCS/FIFO (M1), penugasan teknisi menggunakan CSP (M2), dan basis pengetahuan dengan pencarian semantik (M3). Milestone 4 menghubungkan ketiganya melalui agen Gemini, retrieval ChromaDB, dan FastMCP; hasilnya tetap diperiksa manusia.
 
 ## Mulai di sini
+
+- **Milestone 4:** [demonstrasi](#demonstrasi-milestone-4) dan [bukti teknis](evaluation/milestone-4/README.md).
 
 - **Milestone 3:** [panduan dan demonstrasi](docs/milestone-3/README.md), [pipeline dan sumber](docs/milestone-3/pipeline.md), [evaluasi dan keterbatasan](docs/milestone-3/evaluation.md).
 - **Milestone 1:** [penggunaan UCS/FIFO](docs/milestone-1/usage.md).

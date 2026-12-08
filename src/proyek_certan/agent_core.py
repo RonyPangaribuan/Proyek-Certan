@@ -98,7 +98,8 @@ class Agent:
                                          correction="Find directly relevant evidence or refuse")
                             continue
                     return "answered", selected
-                event.update(error="invalid_citation", correction="Select existing evidence or refuse")
+                event.update(error="invalid_citation", correction="Select existing evidence or refuse",
+                             allowed_citations=list(evidence))
                 continue
             name, args = decision.tool, decision.arguments
             event.update(tool=name, arguments=args)
