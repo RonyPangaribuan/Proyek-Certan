@@ -88,3 +88,35 @@ Tag bersifat lokal sampai dikirim ke remote. Saat membagikan repository, sertaka
 ## Tim dan lisensi
 
 Rony Reynaldy Pangaribuan, Doydenggan Simanjuntak, dan Indah Nainggolan. Kode berlisensi [MIT](LICENSE); hak penggunaan sumber korpus dicatat terpisah pada manifest.
+
+## Demonstrasi Milestone 4
+
+Dari root repository, jalankan PowerShell berikut setelah mengatur variabel
+lingkungan GEMINI_API_KEY secara lokal. Jangan simpan nilainya di Git.
+Operasi menggunakan SQLite sintetis, **bukan data IT Del**. Agen tidak
+mengubah infrastruktur jaringan atau database operasional.
+
+```powershell
+uv sync --locked
+uv run --locked python -m proyek_certan.knowledge.final_cli verify --index
+uv run --locked python -m proyek_certan.mcp_server --seed
+uv run --locked python -m proyek_certan.agent_cli "Prioritaskan insiden menggunakan UCS lalu rekomendasikan teknisi dan slot menggunakan CSP."
+uv run --locked python -m proyek_certan.agent_cli "Bagaimana mendiagnosis masalah DNS pada klien Windows?"
+uv run --locked pytest -q
+```
+
+Jika indeks belum tersedia, jalankan perintah M3 index lebih dahulu. Agen
+menjalankan FastMCP sebagai proses terpisah melalui stdio. Jawaban berupa
+bukti terpilih (kutipan dan metadata chunk, atau data/rekomendasi tool), bukan
+prosa fakta bebas. Trace JSON menampilkan aksi, observasi, koreksi, dan status,
+tanpa chain of thought. Lakukan demonstrasi dengan data contoh saja; trace
+memuat argumen serta observasi. Tidak ada ambang cosine produksi yang diklaim.
+
+Benchmark live (dataset kecil untuk smoke test, bukan estimasi generalisasi):
+```powershell
+uv run --locked python evaluation/benchmarks/milestone4.py --output evaluation/milestone-4/live.json
+```
+
+Metrik sitasi memeriksa kecocokan dengan observasi aktual; akurasi jawaban
+memeriksa ground truth skenario. Status kegagalan layanan bukan penolakan
+out-of-domain. Tes planner terskrip tidak mengukur kualitas Gemini.

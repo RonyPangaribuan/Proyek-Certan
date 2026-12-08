@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+from typing import Any
+
+from typing_extensions import TypedDict
 
 from jsonschema import Draft202012Validator
 from mcp.server.fastmcp import FastMCP
@@ -70,11 +73,18 @@ def read(kind: str, identifier: str | None = None) -> list[dict]:
         return [json.loads(row[0]) for row in rows]
 
 
-def result(data=None, *, error=None) -> dict:
+class OperationResult(TypedDict):
+    ok: bool
+    data_origin: str
+    data: Any
+    error: str | None
+
+
+def result(data=None, *, error=None) -> OperationResult:
     return {"ok": error is None, "data_origin": "synthetic_not_it_del", "data": data, "error": error}
 
 
-def lookup(kind: str, identifier: str, pattern: str) -> dict:
+def lookup(kind: str, identifier: str, pattern: str) -> OperationResult:
     if type(identifier) is not str or not re.fullmatch(pattern, identifier):
         return result(error="invalid_id")
     try:
@@ -85,19 +95,19 @@ def lookup(kind: str, identifier: str, pattern: str) -> dict:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def get_incident(incident_id: str) -> dict:
+def get_incident(incident_id: str) -> OperationResult:
     """Get one synthetic incident; ID format INC followed by three digits."""
     return lookup("incident", incident_id, r"INC[0-9]{3}")
 
 
 @mcp.tool(annotations=READ_ONLY)
-def get_technician(technician_id: str) -> dict:
+def get_technician(technician_id: str) -> OperationResult:
     """Get skills and available slots; ID format TECH followed by three digits."""
     return lookup("technician", technician_id, r"TECH[0-9]{3}")
 
 
 @mcp.tool(annotations=READ_ONLY)
-def list_incidents() -> dict:
+def list_incidents() -> OperationResult:
     """List synthetic incidents sorted by ID."""
     try:
         rows = read("incident")
@@ -107,7 +117,7 @@ def list_incidents() -> dict:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def prioritize_incidents() -> dict:
+def prioritize_incidents() -> OperationResult:
     """Rank all synthetic incidents by UCS weighted completion cost."""
     listed = list_incidents()
     if not listed["ok"]:
@@ -120,8 +130,8 @@ def prioritize_incidents() -> dict:
 
 
 @mcp.tool(annotations=READ_ONLY)
-def recommend_assignments(incident_ids: list[str]) -> dict:
-    """Recommend CSP assignments for 1–12 distinct incident IDs in supplied order."""
+def recommend_assignments(incident_ids: list[str]) -> OperationResult:
+    """Recommend CSP assignments for 1â€“12 distinct incident IDs in supplied order."""
     if (type(incident_ids) is not list or not 1 <= len(incident_ids) <= 12
             or any(type(item) is not str or not re.fullmatch(r"INC[0-9]{3}", item) for item in incident_ids)
             or len(set(incident_ids)) != len(incident_ids)):
