@@ -159,3 +159,30 @@ semua klaim, dan perbandingan baseline yang terkontrol.
   Telnet dan PsPing, serta UDP hanya untuk PsPing dalam konteks DOC05.
 - Regresi aktual: 181 tes lulus (69,18 s), dengan embedding asli diaktifkan.
   Tidak ada perubahan pada arsitektur, corpus, index, fixture, atau lockfile.
+
+### Replay terfokus: cakupan Wi-Fi dan presisi sitasi
+
+Empat trace live-scope-citations*.json menyimpan percobaan bertahap pada
+working tree. Kumpulan tiga skenario diambil tanpa perubahan dari ground
+truth v2. Percobaan awal mengoreksi sitasi DHCP sisi server, tetapi Wi-Fi
+masih tidak lengkap. Percobaan antara juga memperlihatkan jawaban Wi-Fi
+yang hanya menyebut SSID/AP bersama, satu penolakan Wi-Fi, dan jawaban
+gabungan DHCP yang hanya menyelesaikan bagian operasional.
+
+Audit manual live-scope-citations-verified.json:
+- wifi-scope: lulus. DOC01-0003 menguji seluruh vs sebagian klien;
+  DOC01-0004 melengkapi faktor bersama dan perbedaan gagal menyambung vs
+  putus setelah terhubung. Tidak ada inferensi dari log satu perangkat.
+- tcp-topology: lulus. DOC05-0001 mendukung tujuan lokalisasi masalah,
+  dan DOC05-0004 mendukung diagram perangkat di jalur terdampak.
+  DOC05-0043 tidak dirujuk.
+- mixed-dhcp: lulus. SQLite mendukung 120 pengguna INC003; DOC03-0014
+  mendukung pemeriksaan firewall UDP 67/68 di sisi klien.
+  DOC03-0010 (listener server) tidak dirujuk.
+
+Seluruh tiga kasus selesai, 4/4 panggilan tool sukses, dan 8/8 rujukan
+valid dalam trace. Skor regex 1/3 tidak mengubah audit manual 3/3;
+misalnya DOC03-0014 adalah bukti alternatif yang valid meski pola v2
+mengharapkan DOC04. Regresi penuh pada perubahan kode reviewer: 181 lulus;
+tes M4/evaluator setelah penambahan pemeriksaan feedback: 14 lulus.
+Benchmark 40 kasus sebelumnya tidak dijalankan ulang untuk perubahan ini.

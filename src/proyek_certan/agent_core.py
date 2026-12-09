@@ -54,6 +54,7 @@ class Decision(BaseModel):
 class Review(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     supported: bool
+    correction: str = Field(default="", max_length=400)
 
 
 class Agent:
@@ -130,15 +131,17 @@ class Agent:
                                               "claims": [claim.model_dump() for claim in decision.claims]})
                         calls[0] += 1
                         try:
-                            supported = Review.model_validate_json(await self.review(payload)).supported
+                            verdict = Review.model_validate_json(await self.review(payload))
                         except ValidationError:
-                            supported = False
+                            verdict = Review(supported=False)
                         except Exception:
                             event["error"] = "review_unavailable"
                             return "planner_unavailable", []
-                        if not supported:
+                        if not verdict.supported:
                             event.update(error="insufficient_support",
-                                         correction="Find directly relevant evidence or refuse")
+                                         correction="Remove mismatched citations, find missing support, or refuse")
+                            if verdict.correction:
+                                event["review_feedback"] = verdict.correction
                             continue
                     event["validated_claims"] = [claim.model_dump() for claim in decision.claims]
                     return "answered", selected

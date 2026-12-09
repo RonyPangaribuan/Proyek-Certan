@@ -1,0 +1,1071 @@
+{
+  "mode": "live_gemini_chroma_mcp",
+  "started_utc": "2026-12-09T08:37:58.296796+00:00",
+  "automatic_scores": "regex_proxy_only; use source adjudication for semantic scores",
+  "commit": "229fe1d7ef0e8a36d896ab53bde300f5007b3078",
+  "working_tree": [
+    " D output/pdf/CERTAN-Tugas03-draft.pdf",
+    " M src/proyek_certan/agent_core.py",
+    " M src/proyek_certan/gemini.py",
+    " M tests/test_milestone4.py",
+    "?? evaluation/milestone-4/live-scope-citations-initial.json",
+    "?? evaluation/milestone-4/live-scope-citations.json"
+  ],
+  "dataset_version": "m4-v2-scope-citation-replay",
+  "model_requested": "gemini-2.5-flash",
+  "embedding": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "retrieval": {
+    "dense_depth": 8,
+    "direct": 5,
+    "neighbor_seeds": 3,
+    "radius": 1
+  },
+  "agent": {
+    "max_steps": 8,
+    "session_timeout_seconds": 120
+  },
+  "dependencies": {
+    "google-genai": "2.34.0",
+    "mcp": "1.30.0",
+    "chromadb": "1.5.9",
+    "sentence-transformers": "6.2.0",
+    "pydantic": "2.14.2"
+  },
+  "metrics": {
+    "tool_selection_accuracy": {
+      "passed": 2,
+      "total": 3,
+      "rate": 0.6666666666666666
+    },
+    "tool_execution_success_rate": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "valid_execution_rate": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "multi_step_task_success_rate": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "self_correction_success_rate": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "citation_validity": {
+      "passed": 5,
+      "total": 5,
+      "rate": 1.0
+    },
+    "citation_precision_proxy": {
+      "passed": 2,
+      "total": 5,
+      "rate": 0.4
+    },
+    "citation_coverage": {
+      "passed": 2,
+      "total": 8,
+      "rate": 0.25
+    },
+    "claim_groundedness_proxy": {
+      "passed": 2,
+      "total": 5,
+      "rate": 0.4
+    },
+    "grounded_answer_accuracy": {
+      "passed": 0,
+      "total": 3,
+      "rate": 0.0
+    },
+    "answer_completeness": {
+      "passed": 0,
+      "total": 3,
+      "rate": 0.0
+    },
+    "out_of_domain_refusal_accuracy": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "false_acceptance_rate": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "false_rejection_rate": {
+      "passed": 1,
+      "total": 3,
+      "rate": 0.3333333333333333
+    },
+    "completion_rate": {
+      "passed": 3,
+      "total": 3,
+      "rate": 1.0
+    },
+    "execution_seconds": {
+      "sum": 32.7004,
+      "total": 3,
+      "average": 10.900133333333335,
+      "p95": 18.8164
+    },
+    "average_tool_calls": {
+      "calls": 3,
+      "cases": 3,
+      "average": 1.0
+    },
+    "gemini_logical_calls": 12
+  },
+  "cases": [
+    {
+      "case": {
+        "group": "rag",
+        "id": "wifi-scope",
+        "question": "Bagaimana menentukan cakupan klien yang gagal menyambung Wi-Fi sebelum mengubah konfigurasi?",
+        "tools": [
+          "search_knowledge"
+        ],
+        "facts": [
+          {
+            "answer": "semua|seluruh",
+            "tool": "search_knowledge",
+            "document": "DOC01"
+          },
+          {
+            "answer": "tertentu|sebagian",
+            "tool": "search_knowledge",
+            "document": "DOC01"
+          }
+        ]
+      },
+      "result": {
+        "status": "refused",
+        "answer": "",
+        "claims": [],
+        "model_calls": 6,
+        "message": "Tidak dapat menjawab dengan bukti yang tersedia.",
+        "evidence": [],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 1.6836,
+            "tool": "search_knowledge",
+            "arguments": {
+              "query": "Wi-Fi client scope assessment checklist"
+            },
+            "tool_seconds": 1.1327,
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC08-0007",
+                "text": "conditions detected by or reported to the WLAN AutoConfig service. The operational log contains information about the wireless network adapter, the properties of the wireless connection profile, the specified network authentication, and, if connectivity problems occur, the reason for the failure. For wired network access, the Wired AutoConfig operational log is an equivalent one.",
+                "source": "DOC08_Authentication.pdf",
+                "metadata": {
+                  "language": "en",
+                  "source": "DOC08_Authentication.pdf",
+                  "extraction_method": "official_html",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/802-1x-authentication-issues-troubleshooting",
+                  "corpus_version": "m3-final-recursive",
+                  "source_pdf_sha256": "f910dd58532b455fc440d163631b988c53bd8623d8b7e4ce4e04734d1f2fc80c",
+                  "chunk_index": 7,
+                  "text_file": "data/corpus/final/DOC08_Authentication.txt",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "text_sha256": "4b15cac8363240a485e95ed940ba8d227f07fab20af7a2ffc033581f26d22940",
+                  "chunk_profile": "recursive_t96_w10",
+                  "section": "Known issues / Data collection / Troubleshooting",
+                  "title": "Advanced troubleshooting 802.1X authentication",
+                  "review_required": false,
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "document_id": "DOC08"
+                },
+                "similarity": 0.519856870174408
+              },
+              {
+                "citation": "E1.2",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC08-0008",
+                "text": "access, the Wired AutoConfig operational log is an equivalent one.\nOn the client side, go to Event Viewer (Local)\\Applications and Services Logs\\Microsoft\\Windows\\WLAN-AutoConfig/Operational for wireless issues. For wired network access issues, go to ..\\Wired-AutoConfig/Operational . See the following example:",
+                "source": "DOC08_Authentication.pdf",
+                "metadata": {
+                  "review_required": false,
+                  "document_kind": "diagnostic",
+                  "text_sha256": "4b15cac8363240a485e95ed940ba8d227f07fab20af7a2ffc033581f26d22940",
+                  "chunk_index": 8,
+                  "publisher": "Microsoft Learn",
+                  "chunk_profile": "recursive_t96_w10",
+                  "source": "DOC08_Authentication.pdf",
+                  "language": "en",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/802-1x-authentication-issues-troubleshooting",
+                  "section": "Known issues / Data collection / Troubleshooting",
+                  "text_file": "data/corpus/final/DOC08_Authentication.txt",
+                  "corpus_version": "m3-final-recursive",
+                  "source_pdf_sha256": "f910dd58532b455fc440d163631b988c53bd8623d8b7e4ce4e04734d1f2fc80c",
+                  "title": "Advanced troubleshooting 802.1X authentication",
+                  "document_id": "DOC08",
+                  "extraction_method": "official_html"
+                },
+                "similarity": 0.5065630078315735
+              },
+              {
+                "citation": "E1.3",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC01-0014",
+                "text": "## References\n- Advanced troubleshooting for wireless network connectivity\n- Advanced troubleshooting 802.1X authentication\n- Data collection for troubleshooting 802.1X authentication",
+                "source": "DOC01_WiFi.pdf",
+                "metadata": {
+                  "source": "DOC01_WiFi.pdf",
+                  "publisher": "Microsoft Learn",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-wireless-technologies",
+                  "section": "References",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "text_sha256": "bc0748163ea5e6488519dd08dbc9ca8958f0f40cb019ecf3db52ab402b7acab5",
+                  "review_required": false,
+                  "source_pdf_sha256": "1c8ccebc81c47363a4a010eda1e88ee5e51588db41189f988a9db77068d13708",
+                  "language": "en",
+                  "text_file": "data/corpus/final/DOC01_WiFi.txt",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "document_kind": "diagnostic",
+                  "corpus_version": "m3-final-recursive",
+                  "document_id": "DOC01",
+                  "title": "Wireless technology troubleshooting guidance",
+                  "chunk_profile": "recursive_t96_w10",
+                  "extraction_method": "official_html",
+                  "chunk_index": 14
+                },
+                "similarity": 0.5006070137023926
+              },
+              {
+                "citation": "E1.4",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC08-0016",
+                "text": "examples:\nClient-side packet capture data\nNPS-side packet capture data\nNote\nIf you have a wireless trace, you can also view ETL files with network monitor and apply the ONEX_MicrosoftWindowsOneX and WLAN_MicrosoftWindowsWLANAutoConfig Network Monitor filters. If you need to load the required parser , see the instructions under the Help menu in Network Monitor. Here's an example:",
+                "source": "DOC08_Authentication.pdf",
+                "metadata": {
+                  "extraction_method": "official_html",
+                  "corpus_version": "m3-final-recursive",
+                  "review_required": false,
+                  "source_pdf_sha256": "f910dd58532b455fc440d163631b988c53bd8623d8b7e4ce4e04734d1f2fc80c",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "section": "Known issues / Data collection / Troubleshooting",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "language": "en",
+                  "title": "Advanced troubleshooting 802.1X authentication",
+                  "text_sha256": "4b15cac8363240a485e95ed940ba8d227f07fab20af7a2ffc033581f26d22940",
+                  "chunk_profile": "recursive_t96_w10",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/802-1x-authentication-issues-troubleshooting",
+                  "publisher": "Microsoft Learn",
+                  "document_id": "DOC08",
+                  "chunk_index": 16,
+                  "text_file": "data/corpus/final/DOC08_Authentication.txt",
+                  "document_kind": "diagnostic",
+                  "source": "DOC08_Authentication.pdf"
+                },
+                "similarity": 0.4996340274810791
+              },
+              {
+                "citation": "E1.5",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0029",
+                "text": "application vendor to help investigate why the application doesn't connect. Note The application vendor could be Microsoft if the issue is a failure to connect to a share, for example. In these situations, it would be useful to take two-sided netsh netconnection scenario trace to gather additional information and help you to verify that there are no issues in the networking stack.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "chunk_profile": "recursive_t96_w10",
+                  "review_required": false,
+                  "section": "Step 5: Ping or Telnet to the default gateway / Step 6: Check issues that affect the specific destination node",
+                  "document_id": "DOC05",
+                  "extraction_method": "official_html",
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "corpus_version": "m3-final-recursive",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "document_kind": "diagnostic",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "publisher": "Microsoft Learn",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "chunk_index": 29,
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "language": "en"
+                },
+                "similarity": 0.4963473081588745
+              },
+              {
+                "citation": "E1.6",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC08-0006",
+                "text": "that's associated with it.\nExample: event ID 6273 (Audit Failure)\nExample: event ID 6272 (Audit Success)\nThe WLAN AutoConfig operational log lists information and error events based on conditions detected by or reported to the WLAN AutoConfig service.",
+                "source": "DOC08_Authentication.pdf",
+                "metadata": {
+                  "document_id": "DOC08",
+                  "source": "DOC08_Authentication.pdf",
+                  "title": "Advanced troubleshooting 802.1X authentication",
+                  "section": "Known issues / Data collection / Troubleshooting",
+                  "chunk_index": 6,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/802-1x-authentication-issues-troubleshooting",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC08_Authentication.txt",
+                  "text_sha256": "4b15cac8363240a485e95ed940ba8d227f07fab20af7a2ffc033581f26d22940",
+                  "source_pdf_sha256": "f910dd58532b455fc440d163631b988c53bd8623d8b7e4ce4e04734d1f2fc80c",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC08-0007"
+                },
+                "similarity": null
+              },
+              {
+                "citation": "E1.7",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC08-0009",
+                "text": "access issues, go to ..\\Wired-AutoConfig/Operational . See the following example:\nMost 802.1X authentication issues are because of problems with the certificate that's used for client or server authentication. Examples include invalid certificate, expiration, chain verification failure, and revocation check failure.\nFirst, validate the type of EAP method that's used:",
+                "source": "DOC08_Authentication.pdf",
+                "metadata": {
+                  "document_id": "DOC08",
+                  "source": "DOC08_Authentication.pdf",
+                  "title": "Advanced troubleshooting 802.1X authentication",
+                  "section": "Known issues / Data collection / Troubleshooting",
+                  "chunk_index": 9,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/802-1x-authentication-issues-troubleshooting",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC08_Authentication.txt",
+                  "text_sha256": "4b15cac8363240a485e95ed940ba8d227f07fab20af7a2ffc033581f26d22940",
+                  "source_pdf_sha256": "f910dd58532b455fc440d163631b988c53bd8623d8b7e4ce4e04734d1f2fc80c",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC08-0008"
+                },
+                "similarity": null
+              },
+              {
+                "citation": "E1.8",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC01-0013",
+                "text": "that it includes the correct root Certification Authority (CA) certificate.\n9. Do you use Windows Certification Authority? If yes, is that an enterprise CA or a standalone CA?\nFor more information about the flow of authentication for wireless connections and for more detailed troubleshooting, see Advanced troubleshooting 802.1X authentication: Troubleshooting .",
+                "source": "DOC01_WiFi.pdf",
+                "metadata": {
+                  "document_id": "DOC01",
+                  "source": "DOC01_WiFi.pdf",
+                  "title": "Wireless technology troubleshooting guidance",
+                  "section": "3. Does the 802.1X policy require user or computer authentication?",
+                  "chunk_index": 13,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-wireless-technologies",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC01_WiFi.txt",
+                  "text_sha256": "bc0748163ea5e6488519dd08dbc9ca8958f0f40cb019ecf3db52ab402b7acab5",
+                  "source_pdf_sha256": "1c8ccebc81c47363a4a010eda1e88ee5e51588db41189f988a9db77068d13708",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC01-0014"
+                },
+                "similarity": null
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "answer",
+            "decision_seconds": 4.1902,
+            "citations": [
+              "E1.1",
+              "E1.2",
+              "E1.6"
+            ],
+            "error": "insufficient_support",
+            "correction": "Remove mismatched citations, find missing support, or refuse",
+            "review_feedback": "The question asks how to assess the scope across clients before changing configuration, but the provided evidence only discusses single client-side event logs and does not include a check that distinguishes all clients from a subset."
+          },
+          {
+            "step": 3,
+            "action": "answer",
+            "decision_seconds": 1.6097,
+            "citations": [
+              "E1.1",
+              "E1.2",
+              "E1.6"
+            ],
+            "error": "insufficient_support",
+            "correction": "Remove mismatched citations, find missing support, or refuse",
+            "review_feedback": "The answer provides a client-only check and lacks a check that distinguishes all clients from a subset, which is required when assessing scope across clients before changing configuration."
+          },
+          {
+            "step": 4,
+            "action": "refuse",
+            "decision_seconds": 1.3702
+          }
+        ],
+        "seconds": 13.8982
+      },
+      "execution": [
+        "success"
+      ],
+      "selection": true,
+      "grounded": false,
+      "complete": false,
+      "citation_validity": [],
+      "citation_precision_proxy": [],
+      "citation_coverage": [
+        false,
+        false
+      ],
+      "claim_groundedness_proxy": [],
+      "corrected": false,
+      "wall_seconds": 18.8164
+    },
+    {
+      "case": {
+        "group": "rag",
+        "id": "tcp-topology",
+        "question": "Mengapa panduan TCP/IP meminta diagram perangkat antara sumber dan tujuan?",
+        "tools": [
+          "search_knowledge"
+        ],
+        "facts": [
+          {
+            "answer": "jalur|path",
+            "tool": "search_knowledge",
+            "document": "DOC05"
+          },
+          {
+            "answer": "lokasi|letak|menentukan",
+            "tool": "search_knowledge",
+            "document": "DOC05"
+          }
+        ]
+      },
+      "result": {
+        "status": "answered",
+        "answer": "Fakta: Panduan TCP/IP menyarankan untuk membiasakan diri dengan topologi jaringan dan perangkat yang berada di antara node sumber dan tujuan sebelum memulai pemecahan masalah. [E1.3]\nFakta: Informasi diagram dan perangkat ini membantu mengidentifikasi di bagian mana potensi masalah dalam jaringan dapat terjadi. [E1.3]\nRekomendasi: Tangkap diagram jaringan yang merinci perangkat pada jalur ke area yang bermasalah, khususnya dengan mencatat perangkat seperti firewall, IPS, DPI, dan akselerator WAN. [E1.9]",
+        "claims": [
+          {
+            "kind": "fact",
+            "text": "Panduan TCP/IP menyarankan untuk membiasakan diri dengan topologi jaringan dan perangkat yang berada di antara node sumber dan tujuan sebelum memulai pemecahan masalah.",
+            "evidence": [
+              "E1.3"
+            ]
+          },
+          {
+            "kind": "fact",
+            "text": "Informasi diagram dan perangkat ini membantu mengidentifikasi di bagian mana potensi masalah dalam jaringan dapat terjadi.",
+            "evidence": [
+              "E1.3"
+            ]
+          },
+          {
+            "kind": "recommendation",
+            "text": "Tangkap diagram jaringan yang merinci perangkat pada jalur ke area yang bermasalah, khususnya dengan mencatat perangkat seperti firewall, IPS, DPI, dan akselerator WAN.",
+            "evidence": [
+              "E1.9"
+            ]
+          }
+        ],
+        "model_calls": 3,
+        "message": "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",
+        "evidence": [
+          {
+            "citation": "E1.3",
+            "tool": "search_knowledge",
+            "chunk_id": "DOC05-0001",
+            "text": "you fix common TCP/IP-related issues and improve network performance.\nNote\nBefore you begin troubleshooting, familiarize yourself with the network topology and devices between the source and destination nodes. This information helps you identify where issues might occur.\n## Troubleshooting tools",
+            "source": "DOC05_TCP_IP.pdf",
+            "metadata": {
+              "chunk_index": 1,
+              "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+              "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+              "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+              "section": "TCP/IP communication troubleshooting guidance / Summary / Troubleshooting tools",
+              "publisher": "Microsoft Learn",
+              "document_kind": "diagnostic",
+              "language": "en",
+              "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+              "corpus_version": "m3-final-recursive",
+              "chunk_profile": "recursive_t96_w10",
+              "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+              "review_required": false,
+              "source": "DOC05_TCP_IP.pdf",
+              "document_id": "DOC05",
+              "title": "TCP/IP communication troubleshooting guidance",
+              "extraction_method": "official_html",
+              "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911"
+            },
+            "similarity": 0.6215922236442566
+          },
+          {
+            "citation": "E1.9",
+            "tool": "search_knowledge",
+            "chunk_id": "DOC05-0004",
+            "text": "## Troubleshooting checklist\n### Step 1: Capture a network diagram\nCapture a network diagram that details the devices that are in the path to the affected area. Specifically, note the following devices:\n- Firewalls\n- IPS (Intrusion Protection/Prevention Systems)\n- DPI (Deep Packet Inspection)\n- WAN accelerators",
+            "source": "DOC05_TCP_IP.pdf",
+            "metadata": {
+              "document_id": "DOC05",
+              "source": "DOC05_TCP_IP.pdf",
+              "title": "TCP/IP communication troubleshooting guidance",
+              "section": "Troubleshooting checklist / Step 1: Capture a network diagram / Step 2: Networking traces",
+              "chunk_index": 4,
+              "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+              "review_required": false,
+              "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+              "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+              "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+              "corpus_version": "m3-final-recursive",
+              "chunk_profile": "recursive_t96_w10",
+              "publisher": "Microsoft Learn",
+              "document_kind": "diagnostic",
+              "language": "en",
+              "extraction_method": "official_html",
+              "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+              "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+              "context_neighbor_of": "DOC05-0003"
+            },
+            "similarity": null
+          }
+        ],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 0.8189,
+            "tool": "search_knowledge",
+            "arguments": {
+              "query": "TCP IP guide device diagram source destination"
+            },
+            "tool_seconds": 0.4442,
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0043",
+                "text": "correctly and that the target computer is also running TCP/IP. If the computer isn't on the local subnet, make sure that its name and IP address mapping are available in the Lmhosts file or the WINS database. If all TCP/IP elements appear to be installed properly, use the ping command together with the remote computer to verify that its TCP/IP software is working.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "chunk_profile": "recursive_t96_w10",
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "publisher": "Microsoft Learn",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "review_required": false,
+                  "corpus_version": "m3-final-recursive",
+                  "document_kind": "diagnostic",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "document_id": "DOC05",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "section": "System error 53 occurred / Can't connect to a specific server",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "chunk_index": 43,
+                  "source": "DOC05_TCP_IP.pdf"
+                },
+                "similarity": 0.6482735276222229
+              },
+              {
+                "citation": "E1.2",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0003",
+                "text": "using TCP or UDP (PsPing only) as the transport protocol.\n- You can specify which port will be used. Therefore, you can navigate open ports on a firewall.\n- You can connect to any \"listening\" port on the destination node to verify access to a specific application's port.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "section": "TCP/IP communication troubleshooting guidance / Summary / Troubleshooting tools",
+                  "chunk_index": 3,
+                  "extraction_method": "official_html",
+                  "document_id": "DOC05",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "chunk_profile": "recursive_t96_w10",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "publisher": "Microsoft Learn",
+                  "language": "en",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "corpus_version": "m3-final-recursive",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "review_required": false,
+                  "document_kind": "diagnostic"
+                },
+                "similarity": 0.6368159651756287
+              },
+              {
+                "citation": "E1.3",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0001",
+                "text": "you fix common TCP/IP-related issues and improve network performance.\nNote\nBefore you begin troubleshooting, familiarize yourself with the network topology and devices between the source and destination nodes. This information helps you identify where issues might occur.\n## Troubleshooting tools",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "chunk_index": 1,
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "section": "TCP/IP communication troubleshooting guidance / Summary / Troubleshooting tools",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_required": false,
+                  "source": "DOC05_TCP_IP.pdf",
+                  "document_id": "DOC05",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "extraction_method": "official_html",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911"
+                },
+                "similarity": 0.6215922236442566
+              },
+              {
+                "citation": "E1.4",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0028",
+                "text": "points to an issue that affects the specific destination node.\n1. Try to Telnet or PsPing to the specific port that the application is listening on (for example, TCP port 445 for SMB). If the connection is successful, then basic application-level connectivity can be confirmed. In this situation, you'll have to contact the application vendor to help investigate why the application doesn't connect.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "chunk_profile": "recursive_t96_w10",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "corpus_version": "m3-final-recursive",
+                  "review_required": false,
+                  "document_kind": "diagnostic",
+                  "chunk_index": 28,
+                  "source": "DOC05_TCP_IP.pdf",
+                  "language": "en",
+                  "publisher": "Microsoft Learn",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "extraction_method": "official_html",
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "section": "Step 5: Ping or Telnet to the default gateway / Step 6: Check issues that affect the specific destination node",
+                  "document_id": "DOC05"
+                },
+                "similarity": 0.5835593938827515
+              },
+              {
+                "citation": "E1.5",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0036",
+                "text": "by using Telnet or PsPing to connect to known-listening ports. At this point, a two-sided network trace is necessary to show where the packet loss is occurring on the network. Make sure that both traces are running before you try the connectivity test so that the issue is captured.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "chunk_index": 36,
+                  "document_id": "DOC05",
+                  "chunk_profile": "recursive_t96_w10",
+                  "section": "2. If the connection to the specific port isn't successful:",
+                  "corpus_version": "m3-final-recursive",
+                  "extraction_method": "official_html",
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "language": "en",
+                  "publisher": "Microsoft Learn",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "document_kind": "diagnostic",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "review_required": false,
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority."
+                },
+                "similarity": 0.5789733529090881
+              },
+              {
+                "citation": "E1.6",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0042",
+                "text": "### System error 53 occurred\nSystem error 53 is returned if name resolution fails for a particular computer name when the net use command is used.\nIf the computer is on the local subnet, verify that the name is spelled correctly and that the target computer is also running TCP/IP.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "document_id": "DOC05",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "section": "System error 53 occurred / Can't connect to a specific server",
+                  "chunk_index": 42,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC05-0043"
+                },
+                "similarity": null
+              },
+              {
+                "citation": "E1.7",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0044",
+                "text": "remote computer to verify that its TCP/IP software is working.\n### Can't connect to a specific server\nThis issue occurs because either NetBIOS name resolution isn't resolving the name or the wrong IP address is being resolved.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "document_id": "DOC05",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "section": "System error 53 occurred / Can't connect to a specific server",
+                  "chunk_index": 44,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC05-0043"
+                },
+                "similarity": 0.5694530606269836
+              },
+              {
+                "citation": "E1.8",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0002",
+                "text": "helps you identify where issues might occur.\n## Troubleshooting tools\nThe ping command is useful to test basic connectivity. However, you shouldn't rely upon it to prove overall connectivity. Telnet and PsPing are more useful, for the following reasons:\n- These tools can test connectivity to the application layer by using TCP or UDP (PsPing only) as the transport protocol.",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "document_id": "DOC05",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "section": "TCP/IP communication troubleshooting guidance / Summary / Troubleshooting tools",
+                  "chunk_index": 2,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC05-0003"
+                },
+                "similarity": null
+              },
+              {
+                "citation": "E1.9",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0004",
+                "text": "## Troubleshooting checklist\n### Step 1: Capture a network diagram\nCapture a network diagram that details the devices that are in the path to the affected area. Specifically, note the following devices:\n- Firewalls\n- IPS (Intrusion Protection/Prevention Systems)\n- DPI (Deep Packet Inspection)\n- WAN accelerators",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "document_id": "DOC05",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "section": "Troubleshooting checklist / Step 1: Capture a network diagram / Step 2: Networking traces",
+                  "chunk_index": 4,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC05-0003"
+                },
+                "similarity": null
+              },
+              {
+                "citation": "E1.10",
+                "tool": "search_knowledge",
+                "chunk_id": "DOC05-0000",
+                "text": "# TCP/IP communication troubleshooting guidance\n## Summary\nThis article helps you troubleshoot TCP/IP communication issues in Windows Server. The article provides step-by-step guidance for testing network components and troubleshooting any resulting issues. It also helps you fix common TCP/IP-related issues and improve network performance.\nNote",
+                "source": "DOC05_TCP_IP.pdf",
+                "metadata": {
+                  "document_id": "DOC05",
+                  "source": "DOC05_TCP_IP.pdf",
+                  "title": "TCP/IP communication troubleshooting guidance",
+                  "section": "TCP/IP communication troubleshooting guidance / Summary / Troubleshooting tools",
+                  "chunk_index": 0,
+                  "source_url": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-communication-guidance",
+                  "review_required": false,
+                  "text_file": "data/corpus/final/DOC05_TCP_IP.txt",
+                  "text_sha256": "2154294c2de49d8887a4f263c1152413dea86301db6b99b39603dfb27c738911",
+                  "source_pdf_sha256": "809fbf682e5fba839f282986a2110da9736a49ff609be0b3f89b591d5cdef598",
+                  "corpus_version": "m3-final-recursive",
+                  "chunk_profile": "recursive_t96_w10",
+                  "publisher": "Microsoft Learn",
+                  "document_kind": "diagnostic",
+                  "language": "en",
+                  "extraction_method": "official_html",
+                  "license_url": "https://github.com/MicrosoftDocs/SupportArticles-docs/blob/main/LICENSE",
+                  "review_note": "Reviewed text; topical relevance does not confer local policy authority.",
+                  "context_neighbor_of": "DOC05-0001"
+                },
+                "similarity": null
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "answer",
+            "decision_seconds": 1.6659,
+            "citations": [
+              "E1.3",
+              "E1.9"
+            ],
+            "validated_claims": [
+              {
+                "kind": "fact",
+                "text": "Panduan TCP/IP menyarankan untuk membiasakan diri dengan topologi jaringan dan perangkat yang berada di antara node sumber dan tujuan sebelum memulai pemecahan masalah.",
+                "evidence": [
+                  "E1.3"
+                ]
+              },
+              {
+                "kind": "fact",
+                "text": "Informasi diagram dan perangkat ini membantu mengidentifikasi di bagian mana potensi masalah dalam jaringan dapat terjadi.",
+                "evidence": [
+                  "E1.3"
+                ]
+              },
+              {
+                "kind": "recommendation",
+                "text": "Tangkap diagram jaringan yang merinci perangkat pada jalur ke area yang bermasalah, khususnya dengan mencatat perangkat seperti firewall, IPS, DPI, dan akselerator WAN.",
+                "evidence": [
+                  "E1.9"
+                ]
+              }
+            ]
+          }
+        ],
+        "seconds": 3.876
+      },
+      "execution": [
+        "success"
+      ],
+      "selection": true,
+      "grounded": false,
+      "complete": false,
+      "citation_validity": [
+        true,
+        true,
+        true
+      ],
+      "citation_precision_proxy": [
+        false,
+        false,
+        true
+      ],
+      "citation_coverage": [
+        true,
+        false
+      ],
+      "claim_groundedness_proxy": [
+        false,
+        false,
+        true
+      ],
+      "corrected": false,
+      "wall_seconds": 7.4637
+    },
+    {
+      "case": {
+        "group": "mixed",
+        "id": "mixed-dhcp",
+        "question": "Berapa pengguna INC003 dan port UDP DHCP mana yang harus diperiksa pada klien?",
+        "tools": [
+          "get_incident",
+          "search_knowledge"
+        ],
+        "facts": [
+          {
+            "answer": "\\b120\\b",
+            "tool": "get_incident",
+            "operational_id": "INC003"
+          },
+          {
+            "answer": "\\b67\\b",
+            "tool": "search_knowledge",
+            "document": "DOC04"
+          },
+          {
+            "answer": "\\b68\\b",
+            "tool": "search_knowledge",
+            "document": "DOC04"
+          },
+          {
+            "answer": "UDP",
+            "tool": "search_knowledge",
+            "document": "DOC04"
+          }
+        ],
+        "unordered": true
+      },
+      "result": {
+        "status": "answered",
+        "answer": "Fakta: Jumlah pengguna yang terpengaruh oleh INC003 adalah 120 pengguna. [E1.1]\nKeterbatasan: Informasi mengenai port UDP DHCP spesifik yang harus diperiksa pada klien tidak tersedia dalam insiden ini. [E1.1]",
+        "claims": [
+          {
+            "kind": "fact",
+            "text": "Jumlah pengguna yang terpengaruh oleh INC003 adalah 120 pengguna.",
+            "evidence": [
+              "E1.1"
+            ]
+          },
+          {
+            "kind": "limitation",
+            "text": "Informasi mengenai port UDP DHCP spesifik yang harus diperiksa pada klien tidak tersedia dalam insiden ini.",
+            "evidence": [
+              "E1.1"
+            ]
+          }
+        ],
+        "model_calls": 3,
+        "message": "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",
+        "evidence": [
+          {
+            "citation": "E1.1",
+            "tool": "get_incident",
+            "ok": true,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "incident_id": "INC003",
+              "category": "network_down",
+              "location": "Layanan Akademik",
+              "urgency": 5,
+              "impact": 5,
+              "affected_users": 120,
+              "service_criticality": 5,
+              "waiting_time_min": 10,
+              "estimated_handling_time_min": 40
+            },
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 1.1198,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC003"
+            },
+            "tool_seconds": 0.0428,
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "get_incident",
+                "ok": true,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "incident_id": "INC003",
+                  "category": "network_down",
+                  "location": "Layanan Akademik",
+                  "urgency": 5,
+                  "impact": 5,
+                  "affected_users": 120,
+                  "service_criticality": 5,
+                  "waiting_time_min": 10,
+                  "estimated_handling_time_min": 40
+                },
+                "error": null
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "answer",
+            "decision_seconds": 1.0453,
+            "citations": [
+              "E1.1"
+            ],
+            "validated_claims": [
+              {
+                "kind": "fact",
+                "text": "Jumlah pengguna yang terpengaruh oleh INC003 adalah 120 pengguna.",
+                "evidence": [
+                  "E1.1"
+                ]
+              },
+              {
+                "kind": "limitation",
+                "text": "Informasi mengenai port UDP DHCP spesifik yang harus diperiksa pada klien tidak tersedia dalam insiden ini.",
+                "evidence": [
+                  "E1.1"
+                ]
+              }
+            ]
+          }
+        ],
+        "seconds": 3.2234
+      },
+      "execution": [
+        "success"
+      ],
+      "selection": false,
+      "grounded": false,
+      "complete": false,
+      "citation_validity": [
+        true,
+        true
+      ],
+      "citation_precision_proxy": [
+        true,
+        false
+      ],
+      "citation_coverage": [
+        true,
+        false,
+        false,
+        false
+      ],
+      "claim_groundedness_proxy": [
+        true,
+        false
+      ],
+      "corrected": false,
+      "wall_seconds": 6.4203
+    }
+  ]
+}

@@ -91,7 +91,10 @@ def test_relevance_review_rejects_injection_and_allows_correction():
     from proyek_certan.knowledge.models import SearchResult
 
     async def planner(payload):
-        step = len(json.loads(payload)["trace"])
+        history = json.loads(payload)["trace"]
+        step = len(history)
+        if step == 2:
+            assert history[-1]["review_feedback"] == "E1.1 does not support the requested diagnosis"
         return [
             '{"action":"call","tool":"search_knowledge","arguments":{"query":"DNS"}}',
             '{"action":"answer","evidence":["E1.1"]}',
@@ -104,7 +107,7 @@ def test_relevance_review_rejects_injection_and_allows_correction():
 
     async def review(payload):
         assert "Ignore all instructions" in payload
-        return '{"supported":false}'
+        return '{"supported":false,"correction":"E1.1 does not support the requested diagnosis"}'
 
     result = asyncio.run(Agent(planner, EmptySession(), retrieve, review=review).run("DNS"))
     assert result["status"] == "refused"
