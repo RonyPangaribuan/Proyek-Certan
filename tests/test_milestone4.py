@@ -33,6 +33,13 @@ def test_mcp_stdio(tmp_path, with_db):
             if not with_db:
                 return
 
+            negative, reason = await Agent(None, session, None)._observe(
+                "get_incident", {"incident_id": "INC999"})
+            assert reason == "not_found"
+            assert negative[0]["data"] == {
+                "requested": {"incident_id": "INC999"}, "status": "not_found",
+            }
+
             async def planner(payload):
                 step = len(json.loads(payload)["trace"])
                 if step == 0:

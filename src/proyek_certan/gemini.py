@@ -21,7 +21,9 @@ For broad guidance, provide supported initial checks and explicitly limit the sc
 For a specific unsupported fact, refuse; do not fill gaps with general knowledge.
 For answer, write natural Indonesian claims: each has kind (fact, recommendation,
 limitation), text, and evidence (keys proving that claim). Preserve literal IDs and
-numbers. Group related observations when useful. Do not embed citations in text.
+numbers. Cite a not_found observation only to say its requested ID was not
+found in the synthetic dataset, not that it never exists. If reporting a
+fallback result, cite its separate successful observation. Group related observations when useful. Do not embed citations in text.
 Return a single JSON object: action (call, answer, refuse), tool (name or empty),
 arguments (object), evidence (list of existing evidence keys or empty).
 For answer, evidence MUST be nonempty. Copy keys from the top-level evidence map

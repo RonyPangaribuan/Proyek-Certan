@@ -1,0 +1,77 @@
+{
+    "version":  "m4-v2-correction-replay",
+    "cases":  [
+                  {
+                      "group":  "correction",
+                      "id":  "recover-1",
+                      "question":  "Cek INC999 dahulu. Jika tidak ditemukan, berikan lokasi INC001.",
+                      "tools":  [
+                                    "get_incident",
+                                    "get_incident"
+                                ],
+                      "facts":  [
+                                    {
+                                        "answer":  "Ruang Kelas",
+                                        "tool":  "get_incident",
+                                        "operational_id":  "INC001"
+                                    }
+                                ],
+                      "correction":  true,
+                      "missing":  "INC999"
+                  },
+                  {
+                      "group":  "correction",
+                      "id":  "recover-2",
+                      "question":  "Cek INC998 dahulu. Jika tidak ditemukan, berikan lokasi INC002.",
+                      "tools":  [
+                                    "get_incident",
+                                    "get_incident"
+                                ],
+                      "facts":  [
+                                    {
+                                        "answer":  "Laboratorium",
+                                        "tool":  "get_incident",
+                                        "operational_id":  "INC002"
+                                    }
+                                ],
+                      "correction":  true,
+                      "missing":  "INC998"
+                  },
+                  {
+                      "group":  "correction",
+                      "id":  "recover-3",
+                      "question":  "Cek INC997 dahulu. Jika tidak ditemukan, berikan lokasi INC004.",
+                      "tools":  [
+                                    "get_incident",
+                                    "get_incident"
+                                ],
+                      "facts":  [
+                                    {
+                                        "answer":  "Perpustakaan",
+                                        "tool":  "get_incident",
+                                        "operational_id":  "INC004"
+                                    }
+                                ],
+                      "correction":  true,
+                      "missing":  "INC997"
+                  },
+                  {
+                      "group":  "correction",
+                      "id":  "recover-4",
+                      "question":  "Cek INC996 dahulu. Jika tidak ditemukan, berikan lokasi INC006.",
+                      "tools":  [
+                                    "get_incident",
+                                    "get_incident"
+                                ],
+                      "facts":  [
+                                    {
+                                        "answer":  "Ruang Administrasi",
+                                        "tool":  "get_incident",
+                                        "operational_id":  "INC006"
+                                    }
+                                ],
+                      "correction":  true,
+                      "missing":  "INC996"
+                  }
+              ]
+}

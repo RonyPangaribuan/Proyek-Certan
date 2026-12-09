@@ -1,4 +1,4 @@
-"""Bounded evidence-selection loop. Model output never becomes factual prose."""
+"""Bounded ReAct loop with citation-checked, evidence-based synthesis."""
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
@@ -123,7 +123,7 @@ class Agent:
                     cited = {item["citation"]: item for item in selected}
                     if (decision.claims and not valid_claims(decision.claims, cited)
                             or getattr(self.decide, "requires_claims", False) and not decision.claims):
-                        event.update(error="invalid_claim", correction="Use only supported text, IDs and values")
+                        event.update(error="invalid_claim", correction="Cite the exact observation for every ID and value; split claims with different sources")
                         continue
                     if self.review is not None:
                         payload = json.dumps({"question": question, "selected": selected,
@@ -185,6 +185,11 @@ class Agent:
         if response.isError or not isinstance(data, dict):
             return [], "mcp_error"
         if data.get("ok") is not True:
-            return [], data.get("error") or "operation_failed"
+            error = data.get("error") or "operation_failed"
+            if error == "not_found" and name in {"get_incident", "get_technician"}:
+                # A successful lookup with no record supports only a scoped
+                # negative claim, not the existence of an incident or technician.
+                return [{**data, "data": {"requested": args, "status": "not_found"}}], error
+            return [], error
         return [data], None
 
