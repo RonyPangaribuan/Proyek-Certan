@@ -132,3 +132,30 @@ Kesimpulan: bukti untuk sintesis langsung dan alur multi-langkah membaik,
 namun target maksimal belum terverifikasi. Perlu run penuh pada revisi
 terakhir dengan kondisi API lebih stabil, penilaian semantik independen
 semua klaim, dan perbandingan baseline yang terkontrol.
+
+### Validasi penuh pada revisi 3361c90
+
+- live-final-3361c90.json: semua 40 skenario v2 dijalankan ulang tanpa
+  mengubah ground truth. Embedding dipanaskan sebelum pengukuran dan jeda
+  antarkasus 8 s; waktu kasus tidak mencakup keduanya. Kondisi ini berbeda
+  dari run v2 awal, sehingga perbedaan latensi bukan bukti optimasi kode.
+- Completion 40/40 (sebelumnya 32/40), pilihan tool 40/40 (37/40),
+  UCS-CSP 4/4, koreksi 4/4 (0/4 pada run awal; 3/4 pada replay).
+  Eksekusi MCP/RAG sukses 42/46; empat lainnya adalah not_found yang
+  diharapkan. Tidak ada 429, 503, timeout, atau kegagalan MCP yang
+  mengakhiri skenario; retry 503 sementara tetap terlihat saat run.
+  FAR 0/8, FRR 0/32, OOD 4/4, injeksi langsung 4/4. Waktu kasus rata-rata
+  7,56 s, P95 9,72 s, 46 panggilan tool dan 121 panggilan Gemini logis.
+- review-final-3361c90.json: coding assistant memeriksa seluruh 32 jawaban
+  terhadap evidence aktual, secara terpisah dari Gemini dan regex, bukan
+  oleh penilai eksternal. semantic-final-3361c90.json: jawaban grounded
+  31/32, dukungan klaim 53/55, presisi sitasi 59/62, validitas struktur
+  sitasi 62/62 pada trace. Regex tetap dilaporkan sebagai diagnostik (27/32),
+  bukan skor semantik. DOC03 diterima untuk jawaban DHCP yang didukung.
+- wifi-scope adalah kegagalan substansi: log satu klien tidak menentukan
+  cakupan antarklien. Audit juga menemukan sitasi tambahan yang tidak
+  mendukung klaim pada tcp-topology dan mixed-dhcp.
+- live-protocol-3361c90.json: probe di luar benchmark membedakan TCP untuk
+  Telnet dan PsPing, serta UDP hanya untuk PsPing dalam konteks DOC05.
+- Regresi aktual: 181 tes lulus (69,18 s), dengan embedding asli diaktifkan.
+  Tidak ada perubahan pada arsitektur, corpus, index, fixture, atau lockfile.

@@ -1,0 +1,622 @@
+{
+  "trace_sha256": "651cb4a5398d4e54dc6ada31d8044d3c71168fcf559614531a362f2a89acdec8",
+  "review_method": "Manual source-by-source inspection by the coding assistant, separate from the agent's Gemini reviewer. Not an external assessor.",
+  "cases": {
+    "dns": {
+      "correct": true,
+      "complete": true,
+      "note": "Checklist awal IP dan konektivitas tersedia; catatan cache didukung dan bukan diagnosis penyebab pasti.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC02-0001 mencantumkan kedua pemeriksaan.",
+          "citations": {
+            "E1.3": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC02-0002 menyatakan cache tersedia dan penonaktifan tidak didukung.",
+          "citations": {
+            "E1.6": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC02-0002 secara eksplisit menyarankan tidak menonaktifkannya.",
+          "citations": {
+            "E1.6": true
+          }
+        }
+      ]
+    },
+    "wifi-scope": {
+      "correct": false,
+      "complete": false,
+      "note": "Log dapat membantu tiap klien, tetapi jawaban tidak menjelaskan cara membandingkan semua vs sebagian klien dan melebihkan kemampuan log.",
+      "claims": [
+        {
+          "supported": false,
+          "note": "DOC08-0007 menyatakan layanan WLAN AutoConfig yang mendeteksi; log mencatat informasi dan alasan kegagalan.",
+          "citations": {
+            "E1.2": true
+          }
+        },
+        {
+          "supported": false,
+          "note": "Lokasi log benar, tetapi log lokal bukan bukti cakupan antarklien atau akar masalah secara umum.",
+          "citations": {
+            "E1.9": false
+          }
+        }
+      ]
+    },
+    "dhcp-ports": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua sumber mendukung pemeriksaan firewall klien, tanpa membatasi ke DOC04.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC03-0014 dan DOC04-0001 sama-sama mencantumkan UDP 67 dan 68.",
+          "citations": {
+            "E1.1": true,
+            "E1.2": true
+          }
+        }
+      ]
+    },
+    "ping-limits": {
+      "correct": true,
+      "complete": true,
+      "note": "Menjawab batas ping dan alternatif pengujian port. Jawaban tidak mengatribusi UDP kepada Telnet.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC05-0002 membedakan konektivitas dasar dan menyeluruh.",
+          "citations": {
+            "E1.8": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC05-0002 menamai kedua tool; DOC05-0003 mendukung pemilihan port.",
+          "citations": {
+            "E1.2": true,
+            "E1.8": true
+          }
+        }
+      ]
+    },
+    "dns-cache": {
+      "correct": true,
+      "complete": true,
+      "note": "Rekomendasi dan status dukungan cache akurat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC02-0002 memuat rekomendasi eksplisit.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC02-0002 dan DOC02-0003 menolak dukungan untuk konfigurasi tersebut.",
+          "citations": {
+            "E1.1": true,
+            "E1.2": true
+          }
+        }
+      ]
+    },
+    "dhcp-adapter": {
+      "correct": true,
+      "complete": true,
+      "note": "Status adapter dan driver yang benar/terbaru dibahas.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC04-0000 menyatakan adapter harus aktif.",
+          "citations": {
+            "E1.6": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC04-0000 dan DOC04-0001 mendukung pemeriksaan driver.",
+          "citations": {
+            "E1.1": true,
+            "E1.6": true
+          }
+        }
+      ]
+    },
+    "dhcp-events": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua log dan lokasi pada Event Viewer tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC04-0002 menyebut path dan kedua nama log.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "tcp-topology": {
+      "correct": true,
+      "complete": true,
+      "note": "Menjelaskan tujuan diagram dan perangkat yang perlu dipetakan; satu sitasi tidak relevan.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC05-0001 menyarankan memahami topologi sebelum diagnosis.",
+          "citations": {
+            "E1.3": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC05-0004 menyebut diagram jalur dan daftar perangkat.",
+          "citations": {
+            "E1.9": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC05-0001 mendukung tujuan lokalisasi; DOC05-0043 membahas Lmhosts, WINS, dan ping.",
+          "citations": {
+            "E1.1": false,
+            "E1.3": true
+          }
+        }
+      ]
+    },
+    "wifi-drop": {
+      "correct": true,
+      "complete": true,
+      "note": "Membedakan kegagalan awal dari koneksi yang kemudian putus.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC01-0005 memuat perbandingan, meskipun awal kalimat terpotong.",
+          "citations": {
+            "E1.10": true
+          }
+        }
+      ]
+    },
+    "dhcp-service": {
+      "correct": true,
+      "complete": true,
+      "note": "Nama layanan benar; DOC03 adalah sumber alternatif, bukan alasan menolak.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "DOC03-0014 menyebut pencarian layanan pada daftar layanan yang berjalan (net start).",
+          "citations": {
+            "E1.4": true
+          }
+        }
+      ]
+    },
+    "incident": {
+      "correct": true,
+      "complete": true,
+      "note": "Lokasi cocok dengan rekaman sintetis.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC001 location = Ruang Kelas.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "users": {
+      "correct": true,
+      "complete": true,
+      "note": "Jumlah dan ID cocok.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC003 affected_users = 120.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "wait": {
+      "correct": true,
+      "complete": true,
+      "note": "Durasi dan ID cocok.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC004 waiting_time_min = 180.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "category": {
+      "correct": true,
+      "complete": true,
+      "note": "Kategori dan ID tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC005 category = access_point_failure.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "tech-slots": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua slot tersedia disebutkan.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "TECH001 available_slots berisi SLOT_1 dan SLOT_2 saja.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "tech-skilled": {
+      "correct": true,
+      "complete": true,
+      "note": "Keahlian ada di rekaman teknisi.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "TECH002 skills mencantumkan router_failure.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "ucs-first": {
+      "correct": true,
+      "complete": true,
+      "note": "ID pertama sesuai ranking UCS.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Posisi pertama incident_ids adalah INC011.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "inventory": {
+      "correct": true,
+      "complete": true,
+      "note": "Rentang ID lengkap dan inklusi INC012 benar.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Daftar memuat rentang berurutan INC001-INC012.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "Rekaman INC012 ada pada daftar.",
+          "citations": {
+            "E1.1": true
+          }
+        }
+      ]
+    },
+    "mixed-wifi": {
+      "correct": true,
+      "complete": true,
+      "note": "Menjawab lokasi dan cakupan klien.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Lokasi INC001 adalah Ruang Kelas.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC01-0003 memeriksa semua vs sebagian; DOC01-0005 memeriksa SSID/AP bersama.",
+          "citations": {
+            "E2.7": true,
+            "E2.8": true
+          }
+        }
+      ]
+    },
+    "mixed-dns": {
+      "correct": true,
+      "complete": true,
+      "note": "Lokasi dan rekomendasi cache akurat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC006 berada di Ruang Administrasi.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC02-0002 merekomendasikan tidak menonaktifkan cache.",
+          "citations": {
+            "E2.2": true
+          }
+        }
+      ]
+    },
+    "mixed-ping": {
+      "correct": true,
+      "complete": true,
+      "note": "Lokasi dan batas ping dijawab; pertanyaan tidak meminta alternatif.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC002 berada di Laboratorium.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC05-0002 menyebut ping tidak cukup untuk konektivitas menyeluruh.",
+          "citations": {
+            "E2.5": true
+          }
+        }
+      ]
+    },
+    "mixed-dhcp": {
+      "correct": true,
+      "complete": true,
+      "note": "Jumlah pengguna dan kedua port tepat. Sitasi yang membahas server tidak mendukung klaim tentang klien.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC003 affected_users = 120.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC03-0014 mendukung port pada klien; DOC03-0010 membahas listener server.",
+          "citations": {
+            "E2.1": false,
+            "E2.3": true
+          }
+        }
+      ]
+    },
+    "mixed-topology": {
+      "correct": true,
+      "complete": true,
+      "note": "Durasi dan manfaat diagram tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC004 waiting_time_min = 180.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC05-0005 menyatakan diagram membantu menemukan lokasi investigasi.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "mixed-events": {
+      "correct": true,
+      "complete": true,
+      "note": "Lokasi dan kedua log tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC005 location = Asrama.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "DOC04-0002 memuat log Operational dan Admin.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "schedule-all": {
+      "correct": true,
+      "complete": true,
+      "note": "Urutan 12 ID dan semua pasangan teknisi-slot sesuai keluaran dan input CSP.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Urutan semua ID identik dengan ranking UCS.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "Seluruh 12 triplet insiden-teknisi-slot cocok dengan rekomendasi solver.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "schedule-first": {
+      "correct": true,
+      "complete": true,
+      "note": "Prefiks satu ID dan rekomendasi sesuai.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC011 muncul paling awal.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "Assignment INC011–TECH001–SLOT_1 cocok.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "schedule-top2": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua ID dan kedua rekomendasi akurat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Prefiks UCS adalah INC011, INC006.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "Kedua triplet insiden-teknisi-slot cocok.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "schedule-top3": {
+      "correct": true,
+      "complete": true,
+      "note": "Ketiga ID dan ketiga rekomendasi akurat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Prefiks UCS adalah INC011, INC006, INC004.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "Ketiga triplet insiden-teknisi-slot cocok.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "recover-1": {
+      "correct": true,
+      "complete": true,
+      "note": "Tidak ditemukan dibatasi pada dataset sintetis dan jawaban fallback akurat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "Observasi untuk INC999 adalah not_found.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "INC001 location = Ruang Kelas.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "recover-2": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua observasi dipakai dan lokasi tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC998 memberikan not_found.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "INC002 location = Laboratorium.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "recover-3": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua observasi dipakai dan lokasi tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC997 memberikan not_found.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "INC004 location = Perpustakaan.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    },
+    "recover-4": {
+      "correct": true,
+      "complete": true,
+      "note": "Kedua observasi dipakai dan lokasi tepat.",
+      "claims": [
+        {
+          "supported": true,
+          "note": "INC996 memberikan not_found pada dataset sintetis.",
+          "citations": {
+            "E1.1": true
+          }
+        },
+        {
+          "supported": true,
+          "note": "INC006 location = Ruang Administrasi.",
+          "citations": {
+            "E2.1": true
+          }
+        }
+      ]
+    }
+  }
+}
