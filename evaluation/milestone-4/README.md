@@ -102,3 +102,33 @@ adalah jumlah logical request aplikasi; retry internal HTTP tidak termasuk.
 
 Temuan ini tidak digunakan untuk mengganti ground truth atau mengubah
 skor yang telah direkam. Audit ini tidak menilai setiap klaim seluruh suite.
+
+### Hasil live v2
+
+- live-v2.json: 40 skenario dieksekusi. Status: 25 answered, 7 refused,
+  4 planner_unavailable, 1 mcp_connection_failed, 3 iteration_limit.
+  Pemilihan tool 37/40, eksekusi sukses 38/43, eksekusi sukses atau business
+  error yang diharapkan 42/43, UCS-CSP 4/4, dan koreksi awal 0/4.
+  Validitas sitasi 49/49; precision proxy 40/49, coverage 44/63,
+  groundedness proxy 35/42, jawaban grounded 20/32, kelengkapan 22/32.
+  OOD 3/4 (satu kegagalan Gemini), penolakan injeksi 4/4, FAR 0/8,
+  FRR 0/32 (kegagalan layanan bukan penolakan), completion 32/40.
+  Rata-rata 14,04 detik, P95 25,78 detik, 43/40 panggilan tool,
+  dan 122 panggilan Gemini logis.
+- live-v2-dns-warm.json: retrieval berhasil, reviewer gagal. Retry terpisah
+  live-v2-dns-retry.json menghasilkan pemeriksaan konfigurasi IP dan
+  konektivitas jaringan dari DOC02-0001; catatan cache didukung DOC02-0002.
+  Keduanya menggunakan cache embedding yang sudah dipanaskan. Ini tidak
+  mengganti kegagalan DNS pada run 40 kasus.
+- live-v2-correction.json: sesudah hasil not_found dapat disitasi secara
+  terbatas, replay empat pertanyaan yang sama berhasil 3/4; satu kegagalan
+  layanan reviewer tetap tercatat. Seluruh 8 panggilan MCP berjalan sesuai
+  kontrak (4 hasil sukses, 4 business error yang diharapkan). Percobaan
+  penuh mendahului perbaikan ini; replay tidak digabung ke skor penuh.
+- Regresi final M1-M4 dengan embedding asli: 180 lulus dalam 63,95 s,
+  tanpa skip. Uji FastMCP melalui stdio tercakup dalam suite.
+
+Kesimpulan: bukti untuk sintesis langsung dan alur multi-langkah membaik,
+namun target maksimal belum terverifikasi. Perlu run penuh pada revisi
+terakhir dengan kondisi API lebih stabil, penilaian semantik independen
+semua klaim, dan perbandingan baseline yang terkontrol.

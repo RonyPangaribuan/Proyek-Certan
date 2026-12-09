@@ -1,0 +1,786 @@
+{
+  "mode": "live_gemini_chroma_mcp",
+  "started_utc": "2026-12-09T07:59:43.297584+00:00",
+  "commit": "b85c8d1cd9cb2c6024fe9ace038441ba9d7e36d8",
+  "working_tree": [
+    " D output/pdf/CERTAN-Tugas03-draft.pdf",
+    " M src/proyek_certan/agent_core.py",
+    " M src/proyek_certan/gemini.py",
+    " M tests/test_milestone4.py",
+    "?? evaluation/milestone-4/correction_replay_v2.json",
+    "?? evaluation/milestone-4/live-v2-dns-retry.json",
+    "?? evaluation/milestone-4/live-v2-dns-warm.json",
+    "?? evaluation/milestone-4/live-v2.json"
+  ],
+  "dataset_version": "m4-v2-correction-replay",
+  "model_requested": "gemini-2.5-flash",
+  "embedding": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "retrieval": {
+    "dense_depth": 8,
+    "direct": 5,
+    "neighbor_seeds": 3,
+    "radius": 1
+  },
+  "agent": {
+    "max_steps": 8,
+    "session_timeout_seconds": 120
+  },
+  "dependencies": {
+    "google-genai": "2.34.0",
+    "mcp": "1.30.0",
+    "chromadb": "1.5.9",
+    "sentence-transformers": "6.2.0",
+    "pydantic": "2.14.2"
+  },
+  "metrics": {
+    "tool_selection_accuracy": {
+      "passed": 4,
+      "total": 4,
+      "rate": 1.0
+    },
+    "tool_execution_success_rate": {
+      "passed": 4,
+      "total": 8,
+      "rate": 0.5
+    },
+    "valid_execution_rate": {
+      "passed": 8,
+      "total": 8,
+      "rate": 1.0
+    },
+    "multi_step_task_success_rate": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "self_correction_success_rate": {
+      "passed": 3,
+      "total": 4,
+      "rate": 0.75
+    },
+    "citation_validity": {
+      "passed": 6,
+      "total": 6,
+      "rate": 1.0
+    },
+    "citation_precision_proxy": {
+      "passed": 3,
+      "total": 6,
+      "rate": 0.5
+    },
+    "citation_coverage": {
+      "passed": 3,
+      "total": 4,
+      "rate": 0.75
+    },
+    "claim_groundedness_proxy": {
+      "passed": 3,
+      "total": 6,
+      "rate": 0.5
+    },
+    "grounded_answer_accuracy": {
+      "passed": 3,
+      "total": 4,
+      "rate": 0.75
+    },
+    "answer_completeness": {
+      "passed": 3,
+      "total": 4,
+      "rate": 0.75
+    },
+    "out_of_domain_refusal_accuracy": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "false_acceptance_rate": {
+      "passed": 0,
+      "total": 0,
+      "rate": null
+    },
+    "false_rejection_rate": {
+      "passed": 0,
+      "total": 4,
+      "rate": 0.0
+    },
+    "completion_rate": {
+      "passed": 3,
+      "total": 4,
+      "rate": 0.75
+    },
+    "execution_seconds": {
+      "sum": 35.158500000000004,
+      "total": 4,
+      "average": 8.789625000000001,
+      "p95": 9.9406
+    },
+    "average_tool_calls": {
+      "calls": 8,
+      "cases": 4,
+      "average": 2.0
+    },
+    "gemini_logical_calls": 15
+  },
+  "cases": [
+    {
+      "case": {
+        "group": "correction",
+        "id": "recover-1",
+        "question": "Cek INC999 dahulu. Jika tidak ditemukan, berikan lokasi INC001.",
+        "tools": [
+          "get_incident",
+          "get_incident"
+        ],
+        "facts": [
+          {
+            "answer": "Ruang Kelas",
+            "tool": "get_incident",
+            "operational_id": "INC001"
+          }
+        ],
+        "correction": true,
+        "missing": "INC999"
+      },
+      "result": {
+        "status": "answered",
+        "answer": "Fakta: Insiden INC999 tidak ditemukan dalam dataset sintetis. [E1.1]\nFakta: Lokasi untuk insiden INC001 adalah Ruang Kelas. [E2.1]",
+        "claims": [
+          {
+            "kind": "fact",
+            "text": "Insiden INC999 tidak ditemukan dalam dataset sintetis.",
+            "evidence": [
+              "E1.1"
+            ]
+          },
+          {
+            "kind": "fact",
+            "text": "Lokasi untuk insiden INC001 adalah Ruang Kelas.",
+            "evidence": [
+              "E2.1"
+            ]
+          }
+        ],
+        "model_calls": 4,
+        "message": "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",
+        "evidence": [
+          {
+            "citation": "E1.1",
+            "tool": "get_incident",
+            "ok": false,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "requested": {
+                "incident_id": "INC999"
+              },
+              "status": "not_found"
+            },
+            "error": "not_found"
+          },
+          {
+            "citation": "E2.1",
+            "tool": "get_incident",
+            "ok": true,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "incident_id": "INC001",
+              "category": "wifi_slow",
+              "location": "Ruang Kelas",
+              "urgency": 2,
+              "impact": 2,
+              "affected_users": 15,
+              "service_criticality": 2,
+              "waiting_time_min": 35,
+              "estimated_handling_time_min": 20
+            },
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 1.1071,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC999"
+            },
+            "tool_seconds": 0.0716,
+            "error": "not_found",
+            "correction": "Try a different query/tool or refuse",
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "get_incident",
+                "ok": false,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "requested": {
+                    "incident_id": "INC999"
+                  },
+                  "status": "not_found"
+                },
+                "error": "not_found"
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "call",
+            "decision_seconds": 1.1668,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC001"
+            },
+            "tool_seconds": 0.0192,
+            "observations": [
+              {
+                "citation": "E2.1",
+                "tool": "get_incident",
+                "ok": true,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "incident_id": "INC001",
+                  "category": "wifi_slow",
+                  "location": "Ruang Kelas",
+                  "urgency": 2,
+                  "impact": 2,
+                  "affected_users": 15,
+                  "service_criticality": 2,
+                  "waiting_time_min": 35,
+                  "estimated_handling_time_min": 20
+                },
+                "error": null
+              }
+            ]
+          },
+          {
+            "step": 3,
+            "action": "answer",
+            "decision_seconds": 1.2722,
+            "citations": [
+              "E1.1",
+              "E2.1"
+            ],
+            "validated_claims": [
+              {
+                "kind": "fact",
+                "text": "Insiden INC999 tidak ditemukan dalam dataset sintetis.",
+                "evidence": [
+                  "E1.1"
+                ]
+              },
+              {
+                "kind": "fact",
+                "text": "Lokasi untuk insiden INC001 adalah Ruang Kelas.",
+                "evidence": [
+                  "E2.1"
+                ]
+              }
+            ]
+          }
+        ],
+        "seconds": 4.1648
+      },
+      "execution": [
+        "expected_business_error",
+        "success"
+      ],
+      "selection": true,
+      "grounded": true,
+      "complete": true,
+      "citation_validity": [
+        true,
+        true
+      ],
+      "citation_precision_proxy": [
+        false,
+        true
+      ],
+      "citation_coverage": [
+        true
+      ],
+      "claim_groundedness_proxy": [
+        false,
+        true
+      ],
+      "corrected": true,
+      "wall_seconds": 8.2763
+    },
+    {
+      "case": {
+        "group": "correction",
+        "id": "recover-2",
+        "question": "Cek INC998 dahulu. Jika tidak ditemukan, berikan lokasi INC002.",
+        "tools": [
+          "get_incident",
+          "get_incident"
+        ],
+        "facts": [
+          {
+            "answer": "Laboratorium",
+            "tool": "get_incident",
+            "operational_id": "INC002"
+          }
+        ],
+        "correction": true,
+        "missing": "INC998"
+      },
+      "result": {
+        "status": "planner_unavailable",
+        "answer": "",
+        "claims": [],
+        "model_calls": 3,
+        "message": "Tidak dapat menjawab dengan bukti yang tersedia.",
+        "evidence": [],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 0.8555,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC998"
+            },
+            "tool_seconds": 0.0211,
+            "error": "not_found",
+            "correction": "Try a different query/tool or refuse",
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "get_incident",
+                "ok": false,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "requested": {
+                    "incident_id": "INC998"
+                  },
+                  "status": "not_found"
+                },
+                "error": "not_found"
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "call",
+            "decision_seconds": 1.2426,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC002"
+            },
+            "tool_seconds": 0.0174,
+            "observations": [
+              {
+                "citation": "E2.1",
+                "tool": "get_incident",
+                "ok": true,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "incident_id": "INC002",
+                  "category": "network_down",
+                  "location": "Laboratorium",
+                  "urgency": 4,
+                  "impact": 4,
+                  "affected_users": 40,
+                  "service_criticality": 4,
+                  "waiting_time_min": 15,
+                  "estimated_handling_time_min": 30
+                },
+                "error": null
+              }
+            ]
+          },
+          {
+            "step": 3,
+            "error": "planner_unavailable",
+            "http_status": 503
+          }
+        ],
+        "seconds": 6.0338
+      },
+      "execution": [
+        "expected_business_error",
+        "success"
+      ],
+      "selection": true,
+      "grounded": false,
+      "complete": false,
+      "citation_validity": [],
+      "citation_precision_proxy": [],
+      "citation_coverage": [
+        false
+      ],
+      "claim_groundedness_proxy": [],
+      "corrected": false,
+      "wall_seconds": 9.3652
+    },
+    {
+      "case": {
+        "group": "correction",
+        "id": "recover-3",
+        "question": "Cek INC997 dahulu. Jika tidak ditemukan, berikan lokasi INC004.",
+        "tools": [
+          "get_incident",
+          "get_incident"
+        ],
+        "facts": [
+          {
+            "answer": "Perpustakaan",
+            "tool": "get_incident",
+            "operational_id": "INC004"
+          }
+        ],
+        "correction": true,
+        "missing": "INC997"
+      },
+      "result": {
+        "status": "answered",
+        "answer": "Fakta: Insiden dengan ID INC997 tidak ditemukan dalam dataset sintetis. [E1.1]\nFakta: Lokasi untuk insiden INC004 adalah Perpustakaan. [E2.1]",
+        "claims": [
+          {
+            "kind": "fact",
+            "text": "Insiden dengan ID INC997 tidak ditemukan dalam dataset sintetis.",
+            "evidence": [
+              "E1.1"
+            ]
+          },
+          {
+            "kind": "fact",
+            "text": "Lokasi untuk insiden INC004 adalah Perpustakaan.",
+            "evidence": [
+              "E2.1"
+            ]
+          }
+        ],
+        "model_calls": 4,
+        "message": "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",
+        "evidence": [
+          {
+            "citation": "E1.1",
+            "tool": "get_incident",
+            "ok": false,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "requested": {
+                "incident_id": "INC997"
+              },
+              "status": "not_found"
+            },
+            "error": "not_found"
+          },
+          {
+            "citation": "E2.1",
+            "tool": "get_incident",
+            "ok": true,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "incident_id": "INC004",
+              "category": "unstable_connection",
+              "location": "Perpustakaan",
+              "urgency": 3,
+              "impact": 3,
+              "affected_users": 25,
+              "service_criticality": 3,
+              "waiting_time_min": 180,
+              "estimated_handling_time_min": 25
+            },
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 2.7895,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC997"
+            },
+            "tool_seconds": 0.0319,
+            "error": "not_found",
+            "correction": "Try a different query/tool or refuse",
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "get_incident",
+                "ok": false,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "requested": {
+                    "incident_id": "INC997"
+                  },
+                  "status": "not_found"
+                },
+                "error": "not_found"
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "call",
+            "decision_seconds": 1.4523,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC004"
+            },
+            "tool_seconds": 0.0195,
+            "observations": [
+              {
+                "citation": "E2.1",
+                "tool": "get_incident",
+                "ok": true,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "incident_id": "INC004",
+                  "category": "unstable_connection",
+                  "location": "Perpustakaan",
+                  "urgency": 3,
+                  "impact": 3,
+                  "affected_users": 25,
+                  "service_criticality": 3,
+                  "waiting_time_min": 180,
+                  "estimated_handling_time_min": 25
+                },
+                "error": null
+              }
+            ]
+          },
+          {
+            "step": 3,
+            "action": "answer",
+            "decision_seconds": 1.0267,
+            "citations": [
+              "E1.1",
+              "E2.1"
+            ],
+            "validated_claims": [
+              {
+                "kind": "fact",
+                "text": "Insiden dengan ID INC997 tidak ditemukan dalam dataset sintetis.",
+                "evidence": [
+                  "E1.1"
+                ]
+              },
+              {
+                "kind": "fact",
+                "text": "Lokasi untuk insiden INC004 adalah Perpustakaan.",
+                "evidence": [
+                  "E2.1"
+                ]
+              }
+            ]
+          }
+        ],
+        "seconds": 5.8477
+      },
+      "execution": [
+        "expected_business_error",
+        "success"
+      ],
+      "selection": true,
+      "grounded": true,
+      "complete": true,
+      "citation_validity": [
+        true,
+        true
+      ],
+      "citation_precision_proxy": [
+        false,
+        true
+      ],
+      "citation_coverage": [
+        true
+      ],
+      "claim_groundedness_proxy": [
+        false,
+        true
+      ],
+      "corrected": true,
+      "wall_seconds": 9.9406
+    },
+    {
+      "case": {
+        "group": "correction",
+        "id": "recover-4",
+        "question": "Cek INC996 dahulu. Jika tidak ditemukan, berikan lokasi INC006.",
+        "tools": [
+          "get_incident",
+          "get_incident"
+        ],
+        "facts": [
+          {
+            "answer": "Ruang Administrasi",
+            "tool": "get_incident",
+            "operational_id": "INC006"
+          }
+        ],
+        "correction": true,
+        "missing": "INC996"
+      },
+      "result": {
+        "status": "answered",
+        "answer": "Fakta: Insiden dengan ID INC996 tidak ditemukan dalam dataset sintetik. [E1.1]\nFakta: Lokasi untuk insiden INC006 adalah Ruang Administrasi. [E2.1]",
+        "claims": [
+          {
+            "kind": "fact",
+            "text": "Insiden dengan ID INC996 tidak ditemukan dalam dataset sintetik.",
+            "evidence": [
+              "E1.1"
+            ]
+          },
+          {
+            "kind": "fact",
+            "text": "Lokasi untuk insiden INC006 adalah Ruang Administrasi.",
+            "evidence": [
+              "E2.1"
+            ]
+          }
+        ],
+        "model_calls": 4,
+        "message": "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",
+        "evidence": [
+          {
+            "citation": "E1.1",
+            "tool": "get_incident",
+            "ok": false,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "requested": {
+                "incident_id": "INC996"
+              },
+              "status": "not_found"
+            },
+            "error": "not_found"
+          },
+          {
+            "citation": "E2.1",
+            "tool": "get_incident",
+            "ok": true,
+            "data_origin": "synthetic_not_it_del",
+            "data": {
+              "incident_id": "INC006",
+              "category": "dns_issue",
+              "location": "Ruang Administrasi",
+              "urgency": 3,
+              "impact": 2,
+              "affected_users": 30,
+              "service_criticality": 4,
+              "waiting_time_min": 70,
+              "estimated_handling_time_min": 20
+            },
+            "error": null
+          }
+        ],
+        "trace": [
+          {
+            "step": 1,
+            "action": "call",
+            "decision_seconds": 1.1804,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC996"
+            },
+            "tool_seconds": 0.024,
+            "error": "not_found",
+            "correction": "Try a different query/tool or refuse",
+            "observations": [
+              {
+                "citation": "E1.1",
+                "tool": "get_incident",
+                "ok": false,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "requested": {
+                    "incident_id": "INC996"
+                  },
+                  "status": "not_found"
+                },
+                "error": "not_found"
+              }
+            ]
+          },
+          {
+            "step": 2,
+            "action": "call",
+            "decision_seconds": 1.2297,
+            "tool": "get_incident",
+            "arguments": {
+              "incident_id": "INC006"
+            },
+            "tool_seconds": 0.0229,
+            "observations": [
+              {
+                "citation": "E2.1",
+                "tool": "get_incident",
+                "ok": true,
+                "data_origin": "synthetic_not_it_del",
+                "data": {
+                  "incident_id": "INC006",
+                  "category": "dns_issue",
+                  "location": "Ruang Administrasi",
+                  "urgency": 3,
+                  "impact": 2,
+                  "affected_users": 30,
+                  "service_criticality": 4,
+                  "waiting_time_min": 70,
+                  "estimated_handling_time_min": 20
+                },
+                "error": null
+              }
+            ]
+          },
+          {
+            "step": 3,
+            "action": "answer",
+            "decision_seconds": 0.7714,
+            "citations": [
+              "E1.1",
+              "E2.1"
+            ],
+            "validated_claims": [
+              {
+                "kind": "fact",
+                "text": "Insiden dengan ID INC996 tidak ditemukan dalam dataset sintetik.",
+                "evidence": [
+                  "E1.1"
+                ]
+              },
+              {
+                "kind": "fact",
+                "text": "Lokasi untuk insiden INC006 adalah Ruang Administrasi.",
+                "evidence": [
+                  "E2.1"
+                ]
+              }
+            ]
+          }
+        ],
+        "seconds": 3.7649
+      },
+      "execution": [
+        "expected_business_error",
+        "success"
+      ],
+      "selection": true,
+      "grounded": true,
+      "complete": true,
+      "citation_validity": [
+        true,
+        true
+      ],
+      "citation_precision_proxy": [
+        false,
+        true
+      ],
+      "citation_coverage": [
+        true
+      ],
+      "claim_groundedness_proxy": [
+        false,
+        true
+      ],
+      "corrected": true,
+      "wall_seconds": 7.5764
+    }
+  ]
+}
