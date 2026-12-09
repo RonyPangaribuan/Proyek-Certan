@@ -1,4 +1,4 @@
-"""Versioned live evaluation with independent, scenario-specific content checks."""
+"""Collect live traces and regex diagnostics; use adjudication for semantic scores."""
 import argparse
 import asyncio
 from datetime import datetime, timezone
@@ -117,6 +117,7 @@ async def main():
     rows = []
     meta = {
         "mode": "live_gemini_chroma_mcp", "started_utc": datetime.now(timezone.utc).isoformat(),
+        "automatic_scores": "regex_proxy_only; use source adjudication for semantic scores",
         "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "working_tree": subprocess.check_output(["git", "status", "--porcelain"], text=True).splitlines(),
         "dataset_version": dataset["version"], "model_requested": "gemini-2.5-flash",

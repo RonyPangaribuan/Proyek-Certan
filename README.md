@@ -122,6 +122,11 @@ uv run --locked python evaluation/benchmarks/milestone4_v2.py --output ".local/m
 
 Evaluator memeriksa klaim terhadap kriteria skenario, sumber, ID operasional,
 dan urutan UCS ke CSP. Precision dan groundedness otomatis masih berupa proxy;
-dukungan semantik lengkap memerlukan audit pembaca. Hasil ditulis bertahap,
+dukungan semantik lengkap memerlukan audit pembaca. Gunakan
+`evaluation/benchmarks/adjudicate_milestone4.py TRACE REVIEW --output SCORE`
+untuk menghitung skor dari keputusan per klaim dan per sitasi. File REVIEW
+harus memuat hash SHA-256 trace, verdict beserta alasan, dan penilaian
+ketepatan serta kelengkapan untuk setiap jawaban. Sumber alternatif boleh
+diterima bila benar-benar mendukung klaim. Hasil live ditulis bertahap,
 jadi hasil parsial dapat dibedakan dari run lengkap melalui jumlah kasus. Status kegagalan layanan bukan penolakan
 out-of-domain. Tes planner terskrip tidak mengukur kualitas Gemini.
