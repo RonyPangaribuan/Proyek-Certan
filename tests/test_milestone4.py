@@ -117,3 +117,90 @@ def test_mcp_connection_failure(monkeypatch):
     monkeypatch.setattr(agent_cli, "stdio_client", broken_connection)
     result = asyncio.run(agent_cli.run("DNS", planner=object()))
     assert result["status"] == "mcp_connection_failed"
+
+
+def test_claims_reject_fabricated_operational_literals_and_citations():
+    from proyek_certan.agent_core import Claim, valid_claims
+
+    evidence = {"E1.1": {"data": {"incident_id": "INC001", "affected_users": 15,
+                                 "location": "Ruang Kelas"}}}
+    for text, keys in (("INC999 berdampak pada 15 orang.", ["E1.1"]),
+                       ("INC001 berdampak pada 50 orang.", ["E1.1"]),
+                       ("Lokasi Ruang Kelas.", ["E9.9"])):
+        assert not valid_claims([Claim(kind="fact", text=text, evidence=keys)], evidence)
+    assert valid_claims([Claim(kind="fact", text="INC001 berdampak pada 15 pengguna.",
+                               evidence=["E1.1"])], evidence)
+
+
+def test_transient_tool_retry_is_bounded():
+    attempts = 0
+
+    async def planner(payload):
+        return '{"action":"call","tool":"search_knowledge","arguments":{"query":"DNS"}}'
+
+    async def retrieve(query):
+        nonlocal attempts
+        attempts += 1
+        raise OSError("unavailable")
+
+    result = asyncio.run(Agent(planner, EmptySession(), retrieve, max_steps=3).run("DNS"))
+    assert attempts == 2
+    assert [item["error"] for item in result["trace"]] == [
+        "tool_unavailable", "tool_unavailable", "duplicate_call"]
+
+
+def test_invalid_json_then_invalid_arguments_are_recoverable():
+    async def planner(payload):
+        return ["not json",
+                '{"action":"call","tool":"search_knowledge","arguments":{"query":42}}',
+                '{"action":"refuse"}'][len(json.loads(payload)["trace"])]
+
+    result = asyncio.run(Agent(planner, EmptySession(), None).run("DNS"))
+    assert result["status"] == "refused"
+    assert [event.get("error") for event in result["trace"]] == [
+        "invalid_decision", "invalid_arguments", None]
+
+
+def test_invalid_operational_record_is_a_business_response(tmp_path, monkeypatch):
+    import sqlite3
+    from proyek_certan.mcp_server import get_incident
+
+    db = tmp_path / "operations.sqlite3"
+    seed(db)
+    with sqlite3.connect(db) as connection:
+        connection.execute("UPDATE records SET payload=? WHERE kind=? AND id=?",
+                           ("{}", "incident", "INC001"))
+    monkeypatch.setenv("CERTAN_OPERATIONS_DB", str(db))
+    assert get_incident("INC001")["error"] == "invalid_database_record"
+
+
+@pytest.mark.parametrize("http_code", [429, 503])
+def test_planner_service_failure_has_safe_status(http_code):
+    class ProviderError(Exception):
+        code = http_code
+
+    async def planner(payload):
+        raise ProviderError("sensitive provider error detail")
+
+    response = asyncio.run(Agent(planner, EmptySession(), None).run("DNS"))
+    assert response["status"] == "planner_unavailable"
+    assert response["trace"][0]["http_status"] == http_code
+    assert "sensitive provider" not in json.dumps(response)
+
+
+def test_csp_empty_domain_returns_no_solution(tmp_path, monkeypatch):
+    import sqlite3
+    from proyek_certan.mcp_server import recommend_assignments
+
+    db = tmp_path / "operations.sqlite3"
+    seed(db)
+    with sqlite3.connect(db) as connection:
+        technician = {"technician_id": "TECH001", "skills": ["dns_issue"],
+                      "available_slots": ["SLOT_1"]}
+        connection.execute("DELETE FROM records WHERE kind=?", ("technician",))
+        connection.execute("INSERT INTO records VALUES (?, ?, ?)",
+                           ("technician", "TECH001", json.dumps(technician)))
+    monkeypatch.setenv("CERTAN_OPERATIONS_DB", str(db))
+    assert recommend_assignments(["INC001"])["data"] == {
+        "status": "no-solution", "assignments": [],
+    }

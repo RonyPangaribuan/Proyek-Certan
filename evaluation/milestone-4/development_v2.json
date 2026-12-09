@@ -1,0 +1,25 @@
+{
+    "version":  "m4-v2-dev",
+    "cases":  [
+                  {
+                      "group":  "rag",
+                      "id":  "dns",
+                      "question":  "Bagaimana mendiagnosis kegagalan resolusi DNS pada klien Windows?",
+                      "tools":  [
+                                    "search_knowledge"
+                                ],
+                      "facts":  [
+                                    {
+                                        "answer":  "konfigurasi IP",
+                                        "tool":  "search_knowledge",
+                                        "document":  "DOC02"
+                                    },
+                                    {
+                                        "answer":  "konektivitas jaringan|koneksi jaringan",
+                                        "tool":  "search_knowledge",
+                                        "document":  "DOC02"
+                                    }
+                                ]
+                  }
+              ]
+}

@@ -50,3 +50,55 @@
   Agen menjawab pertanyaan sempit tentang dua kategori checklist DNS dengan
   bukti korpus aktual (69,60 detik). Probe ini tidak mengganti kegagalan
   diagnosis DNS di benchmark.
+
+## Revisi v2
+
+DOC02 memuat checklist diagnosis awal sisi klien (konfigurasi IP dan
+konektivitas jaringan) dan daftar pemeriksaan sisi server. Entri lain membahas
+penyebab spesifik seperti forwarder yang tidak terjangkau; contoh tersebut
+bukan prosedur untuk setiap kegagalan DNS klien. Trace lama mengambil DOC02
+tetapi memilih bukti yang tidak memenuhi permintaan diagnosis yang luas.
+Jawaban yang sah dapat menjelaskan pemeriksaan awal dan menyatakan batasnya,
+tanpa mengarang prosedur lengkap.
+
+V2 memakai lima hit dense teratas, kemudian tetangga satu posisi untuk
+maksimal tiga hit awal. ID chunk deduplikat; chunk tetangga yang tidak masuk
+delapan hit tertinggi tidak diberi skor cosine buatan. Skema klaim
+memisahkan fakta, rekomendasi, dan keterbatasan, serta mengikat masing-masing
+pada ID bukti. Validator memeriksa kecocokan ID dan literal angka; reviewer
+melakukan pemeriksaan entailment model-based per klaim. Keduanya tidak
+menggantikan verifikasi independen.
+
+Evaluasi v2 mempertahankan artefak historis. Suite v2 berisi 40 kasus, dengan
+satu regresi DNS historis yang juga tersimpan di set pengembangan. Karena
+kasus tersebut sudah diketahui sebelumnya, seluruh suite tidak disebut
+blind test. Tidak ada perubahan ground truth berdasarkan hasil live.
+Evaluator v2 membandingkan isi klaim dengan pola jawaban, asal sumber, ID
+operasional dan input UCS-CSP, tetapi ukuran precision/groundedness otomatis
+adalah proxy dan tidak membuktikan setiap klaim tambahan benar. Angka v1 dan
+v2 tidak langsung sebanding karena dataset dan metode skor berubah.
+
+Versi v2 menyimpan hasil per kasus secara progresif. Kegagalan layanan atau
+timeout tidak dihitung sebagai penolakan aman. Jumlah panggilan Gemini
+adalah jumlah logical request aplikasi; retry internal HTTP tidak termasuk.
+
+### Audit manual awal terhadap kriteria otomatis
+
+- dhcp-service: jawaban menyebut DHCP Client. DOC03-0013 mengeja layanan
+  yang sama, namun evaluator hanya menerima DOC04. Ini mismatch kriteria
+  dokumen, bukan bukti bahwa nama layanan salah.
+- mixed-dhcp: DOC03-0014 mendukung UDP 67 dan 68 pada firewall klien;
+  evaluator mensyaratkan DOC04. DOC03-0010 berfokus pada sisi server dan
+  bukan sitasi terbaik untuk klaim sisi klien.
+- mixed-ping: jawaban benar bahwa ping tidak membuktikan semua
+  konektivitas; pola warisan skenario RAG-only ikut mengharuskan alternatif
+  Telnet/PsPing, padahal pertanyaan kombinasi tidak memintanya.
+- tcp-topology dan mixed-topology: jawaban menjelaskan fungsi diagram
+  dan kutipan mendukung; pola yang sempit tidak menangkap frasa
+  "mengidentifikasi di mana".
+- ping-limits: sumber menyatakan UDP hanya didukung PsPing, sedangkan
+  jawaban mengelompokkan Telnet/PsPing dan TCP/UDP tanpa pengecualian
+  eksplisit. Ini ambiguitas yang dapat lolos metrik otomatis.
+
+Temuan ini tidak digunakan untuk mengganti ground truth atau mengubah
+skor yang telah direkam. Audit ini tidak menilai setiap klaim seluruh suite.

@@ -108,17 +108,20 @@ uv run --locked pytest -q
 ```
 
 Jika indeks belum tersedia, jalankan perintah M3 index lebih dahulu. Agen
-menjalankan FastMCP sebagai proses terpisah melalui stdio. Jawaban berupa
-bukti terpilih (kutipan dan metadata chunk, atau data/rekomendasi tool), bukan
-prosa fakta bebas. Trace JSON menampilkan aksi, observasi, koreksi, dan status,
+menjalankan FastMCP sebagai proses terpisah melalui stdio. Jawaban berupa klaim Bahasa Indonesia yang masing-masing merujuk bukti
+terpilih (kutipan dan metadata chunk, atau data/rekomendasi tool). Bukti
+mentah tetap tersedia dalam keluaran JSON. Trace JSON menampilkan aksi, observasi, koreksi, dan status,
 tanpa chain of thought. Lakukan demonstrasi dengan data contoh saja; trace
 memuat argumen serta observasi. Tidak ada ambang cosine produksi yang diklaim.
 
-Benchmark live (dataset kecil untuk smoke test, bukan estimasi generalisasi):
+Benchmark live (40 skenario; suite tersebut mencakup satu kasus DNS historis):
 ```powershell
-uv run --locked python evaluation/benchmarks/milestone4.py --output evaluation/milestone-4/live.json
+$runId = Get-Date -Format "yyyyMMdd-HHmmss"
+uv run --locked python evaluation/benchmarks/milestone4_v2.py --output ".local/m4-$runId.json"
 ```
 
-Metrik sitasi memeriksa kecocokan dengan observasi aktual; akurasi jawaban
-memeriksa ground truth skenario. Status kegagalan layanan bukan penolakan
+Evaluator memeriksa klaim terhadap kriteria skenario, sumber, ID operasional,
+dan urutan UCS ke CSP. Precision dan groundedness otomatis masih berupa proxy;
+dukungan semantik lengkap memerlukan audit pembaca. Hasil ditulis bertahap,
+jadi hasil parsial dapat dibedakan dari run lengkap melalui jumlah kasus. Status kegagalan layanan bukan penolakan
 out-of-domain. Tes planner terskrip tidak mengukur kualitas Gemini.
