@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import sys
+from functools import lru_cache
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -16,10 +17,9 @@ async def run(question: str, *, planner=None) -> dict:
     owned = planner is None
     planner = GeminiPlanner() if owned else planner
 
-    def retrieve(query):
-        from proyek_certan.knowledge.embeddings import EmbeddingModel
+    @lru_cache(maxsize=1)
+    def verified_corpus():
         from proyek_certan.knowledge.final_corpus import load_final_corpus, verify_index
-        from proyek_certan.knowledge.retrieval import KnowledgeRetriever
         from proyek_certan.knowledge.vector_store import VectorStore
 
         corpus = load_final_corpus()
@@ -27,9 +27,37 @@ async def run(question: str, *, planner=None) -> dict:
             raise ValueError("M3 index missing")
         with VectorStore(corpus.database_path, model_name=corpus.manifest["embedding"]["model_name"]) as store:
             verify_index(store, corpus)
-            retriever = KnowledgeRetriever(store, EmbeddingModel(cache_folder=corpus.model_cache))
-            return retriever.search(query, top_k=5)
+        return corpus
 
+    def retrieve(query):
+        from proyek_certan.knowledge.embeddings import EmbeddingModel
+        from dataclasses import asdict
+        from proyek_certan.knowledge.retrieval import KnowledgeRetriever
+        from proyek_certan.knowledge.vector_store import VectorStore
+
+        corpus = verified_corpus()
+        by_position = {(chunk.metadata["document_id"], chunk.metadata["chunk_index"]): chunk
+                       for chunk in corpus.chunks}
+        with VectorStore(corpus.database_path, model_name=corpus.manifest["embedding"]["model_name"]) as store:
+            retriever = KnowledgeRetriever(store, EmbeddingModel(cache_folder=corpus.model_cache))
+            ranked = retriever.search(query, top_k=8)
+
+        # Keep actual evidence IDs separate; adjacency is not a cosine match.
+        candidates = {item.chunk_id: asdict(item) for item in ranked[:5]}
+        scores = {item.chunk_id: item.similarity for item in ranked}
+        for hit in ranked[:3]:
+            for offset in (-1, 1):
+                index = hit.metadata["chunk_index"] + offset
+                chunk = by_position.get((hit.metadata["document_id"], index))
+                if chunk and chunk.chunk_id not in candidates:
+                    candidates[chunk.chunk_id] = {
+                        "chunk_id": chunk.chunk_id,
+                        "text": chunk.text,
+                        "source": chunk.metadata["source"],
+                        "metadata": {**chunk.metadata, "context_neighbor_of": hit.chunk_id},
+                        "similarity": scores.get(chunk.chunk_id),
+                    }
+        return list(candidates.values())
     async def search(query):
         return await asyncio.to_thread(retrieve, query)
 

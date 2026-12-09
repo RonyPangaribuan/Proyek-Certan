@@ -3,6 +3,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 import json
+import re
 from time import perf_counter
 
 from jsonschema import Draft202012Validator
@@ -17,12 +18,37 @@ RAG_SCHEMA = {
 }
 
 
+class Claim(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    kind: Literal["fact", "recommendation", "limitation"]
+    text: str = Field(min_length=1, max_length=2400)
+    evidence: list[str] = Field(min_length=1, max_length=8)
+
+
+def valid_claims(claims: list[Claim], evidence: dict) -> bool:
+    """Require real citations and literal support for IDs and numerical values."""
+    for claim in claims:
+        if any(key not in evidence for key in claim.evidence):
+            return False
+        source = json.dumps([
+            evidence[key].get("data", evidence[key].get("text", ""))
+            for key in claim.evidence
+        ], ensure_ascii=False)
+        literals = r"\b(?:INC[0-9]+|TECH[0-9]+|SLOT_[0-9]+|[0-9]+(?:[.,][0-9]+)?)\b"
+        allowed = {value.replace(",", ".") for value in re.findall(literals, source, re.I)}
+        if any(value.replace(",", ".") not in allowed
+               for value in re.findall(literals, claim.text, re.I)):
+            return False
+    return True
+
+
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     action: Literal["call", "answer", "refuse"]
     tool: str = ""
     arguments: dict = Field(default_factory=dict)
     evidence: list[str] = Field(default_factory=list, max_length=8)
+    claims: list[Claim] = Field(default_factory=list, max_length=16)
 
 
 class Review(BaseModel):
@@ -43,30 +69,39 @@ class Agent:
         self.timeout = timeout
 
     async def run(self, question: str) -> dict:
-        trace, evidence, seen = [], {}, set()
+        trace, evidence, seen = [], {}, {}
+        calls = [0]
         started = perf_counter()
         status = "iteration_limit"
         selected = []
         try:
             async with asyncio.timeout(self.timeout):
-                status, selected = await self._loop(question, trace, evidence, seen)
+                status, selected = await self._loop(question, trace, evidence, seen, calls)
         except TimeoutError:
             status = "timeout"
         except Exception:
             status = "service_unavailable"
-        return {"status": status, "message": REFUSAL if status != "answered" else
+        claims = trace[-1].get("validated_claims", []) if status == "answered" else []
+        labels = {"fact": "Fakta", "recommendation": "Rekomendasi", "limitation": "Keterbatasan"}
+        answer = "\n".join(f"{labels[c['kind']]}: {c['text']} [{', '.join(c['evidence'])}]" for c in claims)
+        return {"status": status, "answer": answer, "claims": claims,
+                "model_calls": calls[0], "message": REFUSAL if status != "answered" else
                 "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",
                 "evidence": selected, "trace": trace,
                 "seconds": round(perf_counter() - started, 4)}
 
-    async def _loop(self, question, trace, evidence, seen):
+    async def _loop(self, question, trace, evidence, seen, calls):
         discovered = (await self.session.list_tools()).tools
         catalog = {tool.name: {"description": tool.description, "schema": tool.inputSchema}
                    for tool in discovered if tool.annotations and tool.annotations.readOnlyHint
                    and tool.annotations.destructiveHint is False}
         catalog[RAG] = {"description": "Search external network knowledge documents", "schema": RAG_SCHEMA}
         for step in range(1, self.max_steps + 1):
-            payload = {"question": question, "tools": catalog, "trace": trace, "evidence": evidence}
+            started = perf_counter()
+            context = dict(list(evidence.items())[-24:])
+            history = [{k: v for k, v in event.items() if k != "observations"} for event in trace]
+            payload = {"question": question, "tools": catalog, "trace": history, "evidence": context}
+            calls[0] += 1
             try:
                 decision = Decision.model_validate_json(await self.decide(json.dumps(payload)))
             except ValidationError:
@@ -76,7 +111,8 @@ class Agent:
                 trace.append({"step": step, "error": "planner_unavailable",
                               "http_status": getattr(error, "code", None)})
                 return "planner_unavailable", []
-            event = {"step": step, "action": decision.action}
+            event = {"step": step, "action": decision.action,
+                     "decision_seconds": round(perf_counter() - started, 4)}
             trace.append(event)
             if decision.action == "refuse":
                 return "refused", []
@@ -84,8 +120,15 @@ class Agent:
                 event["citations"] = decision.evidence
                 if decision.evidence and all(key in evidence for key in decision.evidence):
                     selected = [evidence[key] for key in dict.fromkeys(decision.evidence)]
+                    cited = {item["citation"]: item for item in selected}
+                    if (decision.claims and not valid_claims(decision.claims, cited)
+                            or getattr(self.decide, "requires_claims", False) and not decision.claims):
+                        event.update(error="invalid_claim", correction="Use only supported text, IDs and values")
+                        continue
                     if self.review is not None:
-                        payload = json.dumps({"question": question, "selected": selected})
+                        payload = json.dumps({"question": question, "selected": selected,
+                                              "claims": [claim.model_dump() for claim in decision.claims]})
+                        calls[0] += 1
                         try:
                             supported = Review.model_validate_json(await self.review(payload)).supported
                         except ValidationError:
@@ -97,6 +140,7 @@ class Agent:
                             event.update(error="insufficient_support",
                                          correction="Find directly relevant evidence or refuse")
                             continue
+                    event["validated_claims"] = [claim.model_dump() for claim in decision.claims]
                     return "answered", selected
                 event.update(error="invalid_citation", correction="Select existing evidence or refuse",
                              allowed_citations=list(evidence))
@@ -108,10 +152,11 @@ class Agent:
                 event.update(error="invalid_arguments", correction="Use discovered tool and its schema")
                 continue
             signature = json.dumps([name, args], sort_keys=True)
-            if signature in seen:
+            if seen.get(signature, 0) >= 2:
                 event.update(error="duplicate_call", correction="Use previous observation or change arguments")
                 continue
-            seen.add(signature)
+            seen[signature] = seen.get(signature, 0) + 1
+            tool_started = perf_counter()
             try:
                 async with asyncio.timeout(40 if name == RAG else 15):
                     items, error = await self._observe(name, args)
@@ -119,6 +164,9 @@ class Agent:
                 items, error = [], "tool_timeout"
             except Exception:
                 items, error = [], "tool_unavailable"
+            event["tool_seconds"] = round(perf_counter() - tool_started, 4)
+            if error not in {"tool_timeout", "tool_unavailable", "mcp_error"}:
+                seen[signature] = 2
             if error:
                 event.update(error=error, correction="Try a different query/tool or refuse")
             event["observations"] = []
@@ -131,7 +179,7 @@ class Agent:
     async def _observe(self, name, args):
         if name == RAG:
             candidates = await self.retrieve(args["query"])
-            return [asdict(item) for item in candidates], None if candidates else "no_candidates"
+            return [item if isinstance(item, dict) else asdict(item) for item in candidates], None if candidates else "no_candidates"
         response = await self.session.call_tool(name, args)
         data = response.structuredContent
         if response.isError or not isinstance(data, dict):

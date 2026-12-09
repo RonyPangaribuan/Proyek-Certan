@@ -1,5 +1,6 @@
 """Read-only operational tools exposed over MCP stdio."""
 import argparse
+from dataclasses import asdict
 from contextlib import closing
 import json
 import os
@@ -70,7 +71,18 @@ def read(kind: str, identifier: str | None = None) -> list[dict]:
             rows = db.execute("SELECT payload FROM records WHERE kind=? ORDER BY id LIMIT 101", (kind,))
         else:
             rows = db.execute("SELECT payload FROM records WHERE kind=? AND id=?", (kind, identifier))
-        return [json.loads(row[0]) for row in rows]
+        return [validated_record(kind, row[0]) for row in rows]
+
+
+def validated_record(kind: str, payload: str) -> dict:
+    row = json.loads(payload)
+    if kind == "incident":
+        return asdict(Incident(**row))
+    if set(row) != {"technician_id", "skills", "available_slots"}:
+        raise ValueError("Invalid technician fields")
+    if type(row["skills"]) is not list or type(row["available_slots"]) is not list:
+        raise ValueError("Invalid technician collections")
+    return asdict(Technician(row["technician_id"], tuple(row["skills"]), tuple(row["available_slots"])))
 
 
 class OperationResult(TypedDict):
@@ -89,8 +101,10 @@ def lookup(kind: str, identifier: str, pattern: str) -> OperationResult:
         return result(error="invalid_id")
     try:
         rows = read(kind, identifier)
-    except (sqlite3.Error, ValueError):
+    except sqlite3.Error:
         return result(error="database_unavailable")
+    except (TypeError, ValueError, KeyError):
+        return result(error="invalid_database_record")
     return result(rows[0]) if rows else result(error="not_found")
 
 
@@ -111,8 +125,10 @@ def list_incidents() -> OperationResult:
     """List synthetic incidents sorted by ID."""
     try:
         rows = read("incident")
-    except (sqlite3.Error, ValueError):
+    except sqlite3.Error:
         return result(error="database_unavailable")
+    except (TypeError, ValueError, KeyError):
+        return result(error="invalid_database_record")
     return result(rows) if len(rows) <= 100 else result(error="dataset_limit")
 
 
@@ -124,7 +140,10 @@ def prioritize_incidents() -> OperationResult:
         return listed
     if not 1 <= len(listed["data"]) <= 12:
         return result(error="ucs_dataset_limit")
-    ranking = uniform_cost_search([Incident(**row) for row in listed["data"]])
+    try:
+        ranking = uniform_cost_search([Incident(**row) for row in listed["data"]])
+    except (ValueError, RuntimeError):
+        return result(error="solver_failed")
     return result({"incident_ids": [item.incident_id for item in ranking.sequence],
                    "total_cost": ranking.total_cost})
 
@@ -144,11 +163,16 @@ def recommend_assignments(incident_ids: list[str]) -> OperationResult:
         incidents.append(Incident(**found["data"]))
     try:
         rows = read("technician")
-    except (sqlite3.Error, ValueError):
+    except sqlite3.Error:
         return result(error="database_unavailable")
+    except (TypeError, ValueError, KeyError):
+        return result(error="invalid_database_record")
     if not 1 <= len(rows) <= 100:
         return result(error="technician_dataset_limit")
-    solved = solve_incident_assignment(incidents, [Technician(row["technician_id"], tuple(row["skills"]), tuple(row["available_slots"])) for row in rows])
+    try:
+        solved = solve_incident_assignment(incidents, [Technician(**row) for row in rows])
+    except (ValueError, RuntimeError):
+        return result(error="solver_failed")
     return result({"status": solved.status, "assignments": [
         {"incident_id": key, "technician_id": value[0], "slot": value[1]}
         for key, value in (solved.assignment or {}).items()
