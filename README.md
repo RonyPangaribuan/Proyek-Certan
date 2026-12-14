@@ -89,7 +89,6 @@ git -c core.autocrlf=false worktree add ../CERTAN-M3-research archive/m3-before-
 Tag bersifat lokal sampai dikirim ke remote. Saat membagikan repository, sertakan tag tersebut dengan `git push origin archive/m3-before-minimal-cleanup-20261106`. [Inventaris cleanup dan checksum bukti](evaluation/evidence.json) mencatat file yang dikeluarkan. Laporan dan eksperimen historis dibaca menurut versi asalnya.
 
 ## Tim dan lisensi
-
 Rony Reynaldy Pangaribuan, Doydenggan Simanjuntak, dan Indah Nainggolan. Kode berlisensi [MIT](LICENSE); hak penggunaan sumber korpus dicatat terpisah pada manifest.
 
 ## Demonstrasi Milestone 4
