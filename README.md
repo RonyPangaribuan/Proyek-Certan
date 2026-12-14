@@ -148,6 +148,9 @@ Buka alamat lokal yang muncul di terminal. FastMCP diluncurkan melalui stdio
 oleh aplikasi. Gunakan `python app.py` jika lingkungan proyek sudah aktif.
 Pilihan **Tema** di bagian atas dashboard menyediakan mode Sistem, Terang,
 dan Gelap tanpa mengubah percakapan atau bukti yang sedang ditampilkan.
+Layout desktop menempatkan **Percakapan baru** di sidebar, percakapan dan
+input operator di area utama, serta jejak aktivitas dan sumber di panel kanan.
+Pada layar sempit, bagian-bagian itu tersusun vertikal.
 
 - Pilih contoh UCS → CSP dan kirim. Cocokkan urutan insiden serta tabel
   teknisi/slot di **Bukti operasional FastMCP** dengan panggilan UCS lalu CSP

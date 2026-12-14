@@ -22,35 +22,59 @@ EXAMPLES = [
 MAX_QUESTION_LENGTH = 2000
 CONTEXT_TURNS = 4
 DASHBOARD_CSS = """
-body { --certan-heading: #12345b; --certan-muted: #475569; --certan-shell: #f0f4f8;
-       --certan-surface: #fff; --certan-answer: #edf3f9; --certan-border: #8094ac;
-       --certan-status: #fff9ea; }
-body.dark { --certan-heading: #d8e9ff; --certan-muted: #b8c9dd;
-            --certan-shell: #172638; --certan-surface: #1e3044;
-            --certan-answer: #29415c; --certan-border: #65809e;
-            --certan-status: #3b321c; }
-#dashboard-shell { max-width: 1200px; margin: auto; }
-#dashboard-heading { margin-bottom: 16px; }
+body { --certan-heading: #222642; --certan-muted: #697087; --certan-shell: #faf9ff;
+       --certan-surface: #fff; --certan-answer: #f2efff; --certan-border: #e5e2f1;
+       --certan-status: #f1efff; --certan-accent: #6559d9; --certan-dots: #e8e4f8; }
+body.dark { --certan-heading: #f0efff; --certan-muted: #b8b6d0;
+            --certan-shell: #171828; --certan-surface: #22243a;
+            --certan-answer: #302d50; --certan-border: #41415f;
+            --certan-status: #302d50; --certan-accent: #aca2ff;
+            --certan-dots: #292b42; }
+#dashboard-shell { max-width: 1500px; margin: auto; padding: 10px; }
+#app-frame { border: 1px solid var(--certan-border); border-radius: 18px;
+             background: var(--certan-surface); overflow: hidden; gap: 0; }
+#sidebar { background: var(--certan-surface); border-right: 1px solid var(--certan-border);
+           padding: 18px 14px; min-width: 0; gap: 16px; }
+#sidebar-brand h2 { margin: 0; font-size: 1.2rem; color: var(--certan-heading); }
+#sidebar-brand h2::before { content: '✦'; color: var(--certan-accent); margin-right: 8px; }
+#sidebar-label { color: var(--certan-muted); font-size: .82rem; }
+#sidebar-note { color: var(--certan-muted); font-size: .86rem; line-height: 1.5; }
+#workspace { min-width: 0; gap: 0; }
+#workspace-header { padding: 18px 24px 8px; border-bottom: 1px solid var(--certan-border);
+                    background: var(--certan-surface); align-items: center; }
+#dashboard-heading { margin-bottom: 0; }
 #dashboard-heading h1 { color: var(--certan-heading); margin-bottom: 4px; }
 #dashboard-heading p { color: var(--certan-muted); }
-#operator-layout { background: var(--certan-shell); border: 1px solid var(--certan-border); border-radius: 8px;
-                   padding: 16px; gap: 18px; align-items: stretch; }
+#operator-layout { background-color: var(--certan-shell);
+                   background-image: radial-gradient(var(--certan-dots) 1px, transparent 1px);
+                   background-size: 20px 20px; padding: 24px; gap: 22px; align-items: stretch; }
 #conversation, #references { min-width: 0; }
-#conversation { border: 1px solid var(--certan-border); border-radius: 7px; background: var(--certan-surface); }
+#conversation { border: 1px solid var(--certan-border); border-radius: 14px;
+                background: var(--certan-surface); box-shadow: 0 12px 32px #30266510; }
 #conversation .message.bot { background: var(--certan-answer); }
-#question-box { background: var(--certan-surface); border: 1px solid var(--certan-border); border-radius: 7px; }
-#agent-status { border: 1px dashed #d1a329; background: var(--certan-status); border-radius: 7px;
-                padding: 10px 14px; margin: 2px 0; }
-#actions { align-items: center; }
+#question-box { background: var(--certan-surface); border: 1px solid var(--certan-border);
+                border-radius: 14px; box-shadow: 0 12px 32px #30266510; }
+#agent-status { border-left: 3px solid var(--certan-accent); background: var(--certan-status);
+                border-radius: 8px; padding: 10px 14px; margin: 2px 0; }
+#actions { align-items: center; justify-content: flex-end; }
+#actions button.primary, #new-chat { background: var(--certan-accent); border-color: var(--certan-accent); }
 #references { gap: 12px; }
 #references .panel { background: var(--certan-surface); border: 1px solid var(--certan-border);
-                      border-radius: 7px; padding: 10px 14px; }
+                      border-radius: 14px; padding: 10px 14px; box-shadow: 0 12px 32px #30266510; }
 #references .panel h3 { margin: 0 0 8px; color: var(--certan-heading); }
 #references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #references section { padding: 8px 0; border-bottom: 1px solid var(--border-color-primary); }
 #references details { overflow-wrap: anywhere; }
+@media (max-width: 980px) {
+    #app-frame { flex-direction: column; }
+    #sidebar { border-right: 0; border-bottom: 1px solid var(--certan-border); }
+    #sidebar, #workspace { width: 100% !important; max-width: none !important; }
+    #sidebar-note { display: none; }
+}
 @media (max-width: 700px) {
-    #operator-layout { flex-direction: column; }
+    #dashboard-shell { padding: 0; }
+    #workspace-header { padding: 14px; }
+    #operator-layout { flex-direction: column; padding: 12px; }
     #operator-layout > div { min-width: 0 !important; width: 100%; }
     #conversation { max-height: 40dvh; }
     #actions button { min-width: 0 !important; }
@@ -255,47 +279,54 @@ def evidence_visibility(selection):
 def build_app():
     with gr.Blocks(title="CERTAN · Insiden jaringan kampus") as app:
         with gr.Column(elem_id="dashboard-shell"):
-            with gr.Row():
-                gr.Markdown(
-                    "# CERTAN · Copilot Insiden Jaringan\n"
-                    "Pendukung keputusan untuk prioritisasi dan penanganan insiden jaringan kampus. "
-                    "Data operasional sintetis; keputusan akhir tetap di tangan operator.",
-                    elem_id="dashboard-heading",
-                )
-                theme_mode = gr.Radio(["Sistem", "Terang", "Gelap"], value="Sistem",
-                                      label="Tema", interactive=True, min_width=190)
             session = gr.State(([], []))
-            with gr.Row(elem_id="operator-layout"):
-                with gr.Column(scale=3, min_width=300):
-                    chat = gr.Chatbot(label="Percakapan", height=430, render_markdown=False,
-                                      elem_id="conversation")
-                    question = gr.Textbox(
-                        label="Pertanyaan operator",
-                        placeholder="Tanyakan SOP, prioritaskan insiden, atau periksa rekomendasi penugasan…",
-                        lines=2, max_lines=4, elem_id="question-box",
-                    )
-                    status = gr.Markdown(INITIAL_STATUS, label="Status", elem_id="agent-status")
-                    with gr.Row(elem_id="actions"):
-                        send = gr.Button("Kirim", variant="primary")
-                        stop = gr.Button("Batalkan")
-                        reset = gr.Button("Percakapan baru")
-                    gr.Examples(EXAMPLES, inputs=question, label="Contoh pertanyaan")
-                with gr.Column(scale=2, min_width=280, elem_id="references"):
-                    evidence_filter = gr.Dropdown(
-                        ["Semua", "Dokumen", "FastMCP"], value="Semua",
-                        label="Filter jenis bukti", interactive=True,
-                    )
-                    with gr.Group(elem_classes="panel"):
-                        with gr.Accordion("Jejak aktivitas agen", open=True):
-                            trace = gr.Markdown(EMPTY_TRACE)
-                    with gr.Group(elem_classes="panel"):
-                        with gr.Accordion("Sumber rujukan", open=True):
-                            with gr.Group() as document_group:
-                                gr.Markdown("### Dokumen")
-                                sources = gr.HTML(EMPTY_SOURCES)
-                            with gr.Group() as operation_group:
-                                gr.Markdown("### Bukti operasional FastMCP")
-                                operations = gr.HTML()
+            with gr.Row(elem_id="app-frame"):
+                with gr.Column(scale=1, min_width=205, elem_id="sidebar"):
+                    gr.Markdown("## CERTAN", elem_id="sidebar-brand")
+                    reset = gr.Button("＋ Percakapan baru", elem_id="new-chat")
+                    gr.Markdown("**PANDUAN CEPAT**", elem_id="sidebar-label")
+                    gr.Markdown("Prioritaskan insiden dengan UCS, periksa rekomendasi CSP, "
+                                "atau telusuri SOP jaringan. Semua data operasional adalah sintetis.",
+                                elem_id="sidebar-note")
+                with gr.Column(scale=5, min_width=0, elem_id="workspace"):
+                    with gr.Row(elem_id="workspace-header"):
+                        gr.Markdown(
+                            "# Copilot Insiden Jaringan\n"
+                            "Pendukung keputusan jaringan kampus · keputusan akhir tetap di tangan operator.",
+                            elem_id="dashboard-heading",
+                        )
+                        theme_mode = gr.Radio(["Sistem", "Terang", "Gelap"], value="Sistem",
+                                              label="Tema", interactive=True, min_width=190)
+                    with gr.Row(elem_id="operator-layout"):
+                        with gr.Column(scale=3, min_width=300):
+                            chat = gr.Chatbot(label="Percakapan", height=430, render_markdown=False,
+                                              elem_id="conversation")
+                            question = gr.Textbox(
+                                label="Pertanyaan operator",
+                                placeholder="Tanyakan SOP, prioritaskan insiden, atau periksa rekomendasi penugasan…",
+                                lines=2, max_lines=4, elem_id="question-box",
+                            )
+                            status = gr.Markdown(INITIAL_STATUS, label="Status", elem_id="agent-status")
+                            with gr.Row(elem_id="actions"):
+                                send = gr.Button("Kirim", variant="primary")
+                                stop = gr.Button("Batalkan")
+                            gr.Examples(EXAMPLES, inputs=question, label="Contoh pertanyaan")
+                        with gr.Column(scale=2, min_width=280, elem_id="references"):
+                            evidence_filter = gr.Dropdown(
+                                ["Semua", "Dokumen", "FastMCP"], value="Semua",
+                                label="Filter jenis bukti", interactive=True,
+                            )
+                            with gr.Group(elem_classes="panel"):
+                                with gr.Accordion("Jejak aktivitas agen", open=True):
+                                    trace = gr.Markdown(EMPTY_TRACE)
+                            with gr.Group(elem_classes="panel"):
+                                with gr.Accordion("Sumber rujukan", open=True):
+                                    with gr.Group() as document_group:
+                                        gr.Markdown("### Dokumen")
+                                        sources = gr.HTML(EMPTY_SOURCES)
+                                    with gr.Group() as operation_group:
+                                        gr.Markdown("### Bukti operasional FastMCP")
+                                        operations = gr.HTML()
 
             evidence_filter.change(evidence_visibility, inputs=evidence_filter,
                                    outputs=[document_group, operation_group], queue=False)
