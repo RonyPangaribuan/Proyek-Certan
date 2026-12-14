@@ -22,9 +22,26 @@ EXAMPLES = [
 MAX_QUESTION_LENGTH = 2000
 CONTEXT_TURNS = 4
 DASHBOARD_CSS = """
-#agent-status { border-left: 3px solid var(--color-accent); padding-left: 12px; }
+#dashboard-shell { max-width: 1200px; margin: auto; }
+#dashboard-heading { margin-bottom: 16px; }
+#dashboard-heading h1 { color: #12345b; margin-bottom: 4px; }
+#dashboard-heading p { color: #475569; }
+#operator-layout { background: #f0f4f8; border: 1px solid #8094ac; border-radius: 8px;
+                   padding: 16px; gap: 18px; align-items: stretch; }
+#conversation, #references { min-width: 0; }
+#conversation { border: 1px solid #8094ac; border-radius: 7px; background: #fff; }
+#conversation .message.bot { background: #edf3f9; }
+#question-box { background: #fff; border: 1px solid #8094ac; border-radius: 7px; }
+#agent-status { border: 1px dashed #d1a329; background: #fff9ea; border-radius: 7px;
+                padding: 10px 14px; margin: 2px 0; }
+#actions { align-items: center; }
+#references { gap: 12px; }
+#references .panel { background: #fff; border: 1px solid #8094ac;
+                      border-radius: 7px; padding: 10px 14px; }
+#references .panel h3 { margin: 0 0 8px; color: #12345b; }
 #references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #references section { padding: 8px 0; border-bottom: 1px solid var(--border-color-primary); }
+#references details { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
     #operator-layout { flex-direction: column; }
     #operator-layout > div { min-width: 0 !important; width: 100%; }
@@ -224,37 +241,54 @@ def cancelled(session):
     return messages, gr.skip(), gr.skip(), EMPTY_SOURCES, EMPTY_TRACE, "", "Permintaan dibatalkan."
 
 
+def evidence_visibility(selection):
+    return gr.update(visible=selection != "FastMCP"), gr.update(visible=selection != "Dokumen")
+
+
 def build_app():
     with gr.Blocks(title="CERTAN · Insiden jaringan kampus") as app:
-        gr.Markdown(
-            "# CERTAN\n"
-            "Pendukung keputusan untuk prioritisasi dan penanganan insiden jaringan kampus. "
-            "Data operasional sintetis. Operator memegang keputusan akhir; dashboard tidak menugaskan teknisi."
-        )
-        session = gr.State(([], []))
-        status = gr.Markdown(INITIAL_STATUS, label="Status", elem_id="agent-status")
-        with gr.Row(elem_id="operator-layout"):
-            with gr.Column(scale=3, min_width=300):
-                chat = gr.Chatbot(label="Percakapan", height=380, render_markdown=False,
-                                  elem_id="conversation")
-                question = gr.Textbox(
-                    label="Pertanyaan",
-                    placeholder="Contoh: Prioritaskan insiden dengan UCS dan rekomendasikan penugasan dengan CSP.",
-                    lines=2,
-                    max_lines=4,
-                )
-                with gr.Row(elem_id="actions"):
-                    send = gr.Button("Kirim", variant="primary")
-                    stop = gr.Button("Batalkan")
-                    reset = gr.Button("Percakapan baru")
-                gr.Examples(EXAMPLES, inputs=question, label="Contoh pertanyaan")
-            with gr.Column(scale=2, min_width=280, elem_id="references"):
-                gr.Markdown("### Rujukan dokumen")
-                sources = gr.HTML(EMPTY_SOURCES)
-                gr.Markdown("### Bukti operasional FastMCP")
-                operations = gr.HTML()
-                with gr.Accordion("Jejak aktivitas agen", open=False):
-                    trace = gr.Markdown(EMPTY_TRACE)
+        with gr.Column(elem_id="dashboard-shell"):
+            gr.Markdown(
+                "# CERTAN · Copilot Insiden Jaringan\n"
+                "Pendukung keputusan untuk prioritisasi dan penanganan insiden jaringan kampus. "
+                "Data operasional sintetis; keputusan akhir tetap di tangan operator.",
+                elem_id="dashboard-heading",
+            )
+            session = gr.State(([], []))
+            with gr.Row(elem_id="operator-layout"):
+                with gr.Column(scale=3, min_width=300):
+                    chat = gr.Chatbot(label="Percakapan", height=430, render_markdown=False,
+                                      elem_id="conversation")
+                    question = gr.Textbox(
+                        label="Pertanyaan operator",
+                        placeholder="Tanyakan SOP, prioritaskan insiden, atau periksa rekomendasi penugasan…",
+                        lines=2, max_lines=4, elem_id="question-box",
+                    )
+                    status = gr.Markdown(INITIAL_STATUS, label="Status", elem_id="agent-status")
+                    with gr.Row(elem_id="actions"):
+                        send = gr.Button("Kirim", variant="primary")
+                        stop = gr.Button("Batalkan")
+                        reset = gr.Button("Percakapan baru")
+                    gr.Examples(EXAMPLES, inputs=question, label="Contoh pertanyaan")
+                with gr.Column(scale=2, min_width=280, elem_id="references"):
+                    evidence_filter = gr.Dropdown(
+                        ["Semua", "Dokumen", "FastMCP"], value="Semua",
+                        label="Filter jenis bukti", interactive=True,
+                    )
+                    with gr.Group(elem_classes="panel"):
+                        with gr.Accordion("Jejak aktivitas agen", open=True):
+                            trace = gr.Markdown(EMPTY_TRACE)
+                    with gr.Group(elem_classes="panel"):
+                        with gr.Accordion("Sumber rujukan", open=True):
+                            with gr.Group() as document_group:
+                                gr.Markdown("### Dokumen")
+                                sources = gr.HTML(EMPTY_SOURCES)
+                            with gr.Group() as operation_group:
+                                gr.Markdown("### Bukti operasional FastMCP")
+                                operations = gr.HTML()
+
+            evidence_filter.change(evidence_visibility, inputs=evidence_filter,
+                                   outputs=[document_group, operation_group], queue=False)
 
         outputs = [chat, session, question, sources, trace, operations, status]
         request = gr.on(
