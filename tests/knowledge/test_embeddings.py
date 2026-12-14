@@ -1,6 +1,8 @@
 """Offline validation and model-cache tests; real model tests are separate."""
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
 from types import SimpleNamespace
 
 import numpy as np
@@ -55,5 +57,33 @@ def test_matrix_shape_normalization_options_and_cached_model(monkeypatch, tmp_pa
         assert len(loads) == 1
         assert calls[-1][0] == ["WiFi"]
         assert all(call[1]["normalize_embeddings"] is True for call in calls)
+    finally:
+        embeddings._load_model.cache_clear()
+
+
+def test_concurrent_encoders_share_cold_model(monkeypatch, tmp_path):
+    loading = Event()
+    retry_started = Event()
+    loads = []
+
+    def factory(name, **kwargs):
+        loads.append(name)
+        loading.set()
+        assert retry_started.wait(timeout=5)
+        return SimpleNamespace(get_embedding_dimension=lambda: 3)
+
+    def retry():
+        assert loading.wait(timeout=5)
+        retry_started.set()
+        return EmbeddingModel(cache_folder=tmp_path).dimension
+
+    monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=factory))
+    embeddings._load_model.cache_clear()
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(lambda: EmbeddingModel(cache_folder=tmp_path).dimension)
+            second = pool.submit(retry)
+            assert first.result(timeout=10) == second.result(timeout=10) == 3
+        assert len(loads) == 1
     finally:
         embeddings._load_model.cache_clear()

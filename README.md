@@ -174,4 +174,7 @@ Jalankan `uv run --locked pytest` untuk regresi. Tes dashboard dengan
 respons terskrip memeriksa integrasi antarmuka, bukan kualitas Gemini.
 
 Dokumentasi laporan dapat merujuk SHA yang dipakai untuk menjalankan skenario
-demo, hasil aktual, dan tangkapan layar dari giliran yang sama.
+demo, hasil aktual, dan tangkapan layar dari giliran yang sama. Lihat
+[hasil uji dan alur video T05](docs/milestone-5/demo.md). Jalankan satu
+pertanyaan DNS sebelum merekam; pemuatan embedding pertama dapat melewati
+batas waktu pencarian meskipun cache model sudah tersedia di disk.

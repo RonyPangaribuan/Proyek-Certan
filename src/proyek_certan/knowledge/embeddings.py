@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from functools import lru_cache
 import os
 from pathlib import Path
+from threading import Lock
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -26,6 +27,15 @@ class Embedder(Protocol):
     def encode(self, texts: str | Sequence[str]) -> NDArray[np.float32]:
         """Return a normalized matrix with one row per input text."""
         ...
+
+
+_model_load_lock = Lock()
+
+
+def _shared_model(model_name: str, cache_folder: str) -> SentenceTransformer:
+    # A timed-out retrieval thread may still be initializing the same weights.
+    with _model_load_lock:
+        return _load_model(model_name, cache_folder)
 
 
 @lru_cache(maxsize=2)
@@ -62,7 +72,7 @@ class EmbeddingModel:
     @property
     def dimension(self) -> int:
         """Return the loaded model's embedding dimension."""
-        dimension = _load_model(
+        dimension = _shared_model(
             self.model_name, self.cache_folder
         ).get_embedding_dimension()
         if dimension is None or dimension <= 0:
@@ -88,7 +98,7 @@ class EmbeddingModel:
         if any(not text.strip() for text in batch):
             raise ValueError("each text must not be empty or whitespace")
 
-        model = _load_model(self.model_name, self.cache_folder)
+        model = _shared_model(self.model_name, self.cache_folder)
         embeddings = np.asarray(
             model.encode(
                 [text.strip() for text in batch],
