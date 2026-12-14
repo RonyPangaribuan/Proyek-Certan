@@ -22,23 +22,30 @@ EXAMPLES = [
 MAX_QUESTION_LENGTH = 2000
 CONTEXT_TURNS = 4
 DASHBOARD_CSS = """
+body { --certan-heading: #12345b; --certan-muted: #475569; --certan-shell: #f0f4f8;
+       --certan-surface: #fff; --certan-answer: #edf3f9; --certan-border: #8094ac;
+       --certan-status: #fff9ea; }
+body.dark { --certan-heading: #d8e9ff; --certan-muted: #b8c9dd;
+            --certan-shell: #172638; --certan-surface: #1e3044;
+            --certan-answer: #29415c; --certan-border: #65809e;
+            --certan-status: #3b321c; }
 #dashboard-shell { max-width: 1200px; margin: auto; }
 #dashboard-heading { margin-bottom: 16px; }
-#dashboard-heading h1 { color: #12345b; margin-bottom: 4px; }
-#dashboard-heading p { color: #475569; }
-#operator-layout { background: #f0f4f8; border: 1px solid #8094ac; border-radius: 8px;
+#dashboard-heading h1 { color: var(--certan-heading); margin-bottom: 4px; }
+#dashboard-heading p { color: var(--certan-muted); }
+#operator-layout { background: var(--certan-shell); border: 1px solid var(--certan-border); border-radius: 8px;
                    padding: 16px; gap: 18px; align-items: stretch; }
 #conversation, #references { min-width: 0; }
-#conversation { border: 1px solid #8094ac; border-radius: 7px; background: #fff; }
-#conversation .message.bot { background: #edf3f9; }
-#question-box { background: #fff; border: 1px solid #8094ac; border-radius: 7px; }
-#agent-status { border: 1px dashed #d1a329; background: #fff9ea; border-radius: 7px;
+#conversation { border: 1px solid var(--certan-border); border-radius: 7px; background: var(--certan-surface); }
+#conversation .message.bot { background: var(--certan-answer); }
+#question-box { background: var(--certan-surface); border: 1px solid var(--certan-border); border-radius: 7px; }
+#agent-status { border: 1px dashed #d1a329; background: var(--certan-status); border-radius: 7px;
                 padding: 10px 14px; margin: 2px 0; }
 #actions { align-items: center; }
 #references { gap: 12px; }
-#references .panel { background: #fff; border: 1px solid #8094ac;
+#references .panel { background: var(--certan-surface); border: 1px solid var(--certan-border);
                       border-radius: 7px; padding: 10px 14px; }
-#references .panel h3 { margin: 0 0 8px; color: #12345b; }
+#references .panel h3 { margin: 0 0 8px; color: var(--certan-heading); }
 #references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #references section { padding: 8px 0; border-bottom: 1px solid var(--border-color-primary); }
 #references details { overflow-wrap: anywhere; }
@@ -248,12 +255,15 @@ def evidence_visibility(selection):
 def build_app():
     with gr.Blocks(title="CERTAN · Insiden jaringan kampus") as app:
         with gr.Column(elem_id="dashboard-shell"):
-            gr.Markdown(
-                "# CERTAN · Copilot Insiden Jaringan\n"
-                "Pendukung keputusan untuk prioritisasi dan penanganan insiden jaringan kampus. "
-                "Data operasional sintetis; keputusan akhir tetap di tangan operator.",
-                elem_id="dashboard-heading",
-            )
+            with gr.Row():
+                gr.Markdown(
+                    "# CERTAN · Copilot Insiden Jaringan\n"
+                    "Pendukung keputusan untuk prioritisasi dan penanganan insiden jaringan kampus. "
+                    "Data operasional sintetis; keputusan akhir tetap di tangan operator.",
+                    elem_id="dashboard-heading",
+                )
+                theme_mode = gr.Radio(["Sistem", "Terang", "Gelap"], value="Sistem",
+                                      label="Tema", interactive=True, min_width=190)
             session = gr.State(([], []))
             with gr.Row(elem_id="operator-layout"):
                 with gr.Column(scale=3, min_width=300):
@@ -289,6 +299,11 @@ def build_app():
 
             evidence_filter.change(evidence_visibility, inputs=evidence_filter,
                                    outputs=[document_group, operation_group], queue=False)
+            theme_mode.change(
+                fn=None, inputs=theme_mode, outputs=None, queue=False,
+                js="(mode) => { document.body.classList.toggle('dark', mode === 'Gelap' || "
+                   "(mode === 'Sistem' && matchMedia('(prefers-color-scheme: dark)').matches)); }",
+            )
 
         outputs = [chat, session, question, sources, trace, operations, status]
         request = gr.on(

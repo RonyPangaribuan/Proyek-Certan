@@ -146,6 +146,8 @@ uv run --locked python app.py
 
 Buka alamat lokal yang muncul di terminal. FastMCP diluncurkan melalui stdio
 oleh aplikasi. Gunakan `python app.py` jika lingkungan proyek sudah aktif.
+Pilihan **Tema** di bagian atas dashboard menyediakan mode Sistem, Terang,
+dan Gelap tanpa mengubah percakapan atau bukti yang sedang ditampilkan.
 
 - Pilih contoh UCS → CSP dan kirim. Cocokkan urutan insiden serta tabel
   teknisi/slot di **Bukti operasional FastMCP** dengan panggilan UCS lalu CSP
