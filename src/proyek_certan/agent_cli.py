@@ -13,7 +13,7 @@ from proyek_certan.agent_core import Agent, MissingKnowledgeIndex, REFUSAL
 from proyek_certan.gemini import GeminiPlanner
 
 
-async def run(question: str, *, planner=None, conversation=(), on_activity=None) -> dict:
+async def run(question: str, *, planner=None, conversation=(), on_activity=None, on_claim=None) -> dict:
     owned = planner is None
     planner = GeminiPlanner() if owned else planner
 
@@ -72,7 +72,8 @@ async def run(question: str, *, planner=None, conversation=(), on_activity=None)
             if on_activity:
                 on_activity("MCP terhubung. Agen sedang memproses permintaan.")
             agent = Agent(planner, session, search, review=planner.review if owned else None)
-            return await agent.run(question, conversation=conversation, on_activity=on_activity)
+            return await agent.run(question, conversation=conversation,
+                                   on_activity=on_activity, on_claim=on_claim)
     except Exception:
         return {"status": "mcp_connection_failed", "message": REFUSAL, "evidence": [], "trace": []}
     finally:

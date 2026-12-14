@@ -75,7 +75,7 @@ class Agent:
         self.max_steps = max_steps
         self.timeout = timeout
 
-    async def run(self, question: str, *, conversation=(), on_activity=None) -> dict:
+    async def run(self, question: str, *, conversation=(), on_activity=None, on_claim=None) -> dict:
         trace, evidence, seen = [], {}, {}
         calls = [0]
         started = perf_counter()
@@ -92,7 +92,13 @@ class Agent:
             status = "service_unavailable"
         claims = trace[-1].get("validated_claims", []) if status == "answered" else []
         labels = {"fact": "Fakta", "recommendation": "Rekomendasi", "limitation": "Keterbatasan"}
-        answer = "\n".join(f"{labels[c['kind']]}: {c['text']} [{', '.join(c['evidence'])}]" for c in claims)
+        lines = []
+        for claim in claims:
+            line = f"{labels[claim['kind']]}: {claim['text']} [{', '.join(claim['evidence'])}]"
+            lines.append(line)
+            if on_claim:
+                on_claim(line, selected)
+        answer = "\n".join(lines)
         return {"status": status, "answer": answer, "claims": claims,
                 "model_calls": calls[0], "message": REFUSAL if status != "answered" else
                 "Bukti terpilih. Data operasional sintetis; penugasan hanyalah rekomendasi.",

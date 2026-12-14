@@ -63,6 +63,32 @@ class EmptySession:
         return SimpleNamespace(tools=[])
 
 
+def test_claim_callback_only_receives_reviewed_current_turn_evidence():
+    published = []
+    call = {"action": "call", "tool": "search_knowledge", "arguments": {"query": "DNS"}}
+    def answer(text, citation):
+        return {"action": "answer", "evidence": ["E1.1"], "claims": [
+            {"kind": "fact", "text": text, "evidence": [citation]}]}
+
+    decisions = iter([call, answer("Invalid reference", "E9.1"),
+                      answer("Unsupported content", "E1.1"), answer("Check IP", "E1.1")])
+
+    async def planner(payload):
+        return json.dumps(next(decisions))
+
+    async def retrieve(query):
+        return [{"chunk_id": "dns", "text": "Check IP"}]
+
+    async def review(payload):
+        return json.dumps({"supported": json.loads(payload)["claims"][0]["text"] == "Check IP"})
+
+    result = asyncio.run(Agent(planner, EmptySession(), retrieve, review=review).run(
+        "DNS", on_claim=lambda line, sources: published.append((line, sources))))
+    assert result["status"] == "answered"
+    assert published == [("Fakta: Check IP [E1.1]", result["evidence"])]
+    assert result["evidence"][0]["citation"] == "E1.1"
+
+
 def test_invalid_citation_and_duplicate_limit():
     async def planner(payload):
         step = len(json.loads(payload)["trace"])

@@ -69,7 +69,12 @@ class GeminiPlanner:
         )).aio
 
     async def __call__(self, payload: str) -> str:
-        tools = json.loads(payload)["tools"]
+        turn = json.loads(payload)
+        tools = turn["tools"]
+        actions = ["call", "answer", "refuse"]
+        if turn.get("conversation") and not turn.get("evidence"):
+            # Prior turns resolve references but their citation IDs are not reusable.
+            actions = ["call", "refuse"]
         properties = {
             name: spec for tool in tools.values()
             for name, spec in tool["schema"].get("properties", {}).items()
@@ -79,7 +84,7 @@ class GeminiPlanner:
         schema = {
             "type": "object", "required": ["action", "tool", "arguments", "evidence", "claims"],
             "properties": {
-                "action": {"type": "string", "enum": ["call", "answer", "refuse"]},
+                "action": {"type": "string", "enum": actions},
                 "tool": {"type": "string", "enum": ["", *tools]},
                 "arguments": {"type": "object", "properties": {
                     name: {key: value for key, value in spec.items() if key in {"type", "items"}}

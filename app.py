@@ -137,14 +137,34 @@ async def reply(question, session):
     yield turn, gr.skip(), "", EMPTY_SOURCES, EMPTY_TRACE, "", status
 
     updates = asyncio.Queue()
+    streamed_claims = []
+
+    def publish_activity(message):
+        updates.put_nowait(("activity", message))
+
+    def publish_claim(line, evidence):
+        updates.put_nowait(("claim", (line, evidence)))
+
     task = asyncio.create_task(
-        run(question, conversation=conversation, on_activity=updates.put_nowait)
+        run(question, conversation=conversation, on_activity=publish_activity,
+            on_claim=publish_claim)
     )
-    task.add_done_callback(lambda _: updates.put_nowait(None))
+    task.add_done_callback(lambda _: updates.put_nowait(("done", None)))
     try:
-        while (update := await updates.get()) is not None:
-            status = update
-            yield gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), status
+        while True:
+            kind, update = await updates.get()
+            if kind == "done":
+                break
+            if kind == "claim":
+                line, evidence = update
+                streamed_claims.append(line)
+                partial = "\n".join(streamed_claims)
+                yield ([*turn, {"role": "assistant", "content": partial}],
+                       gr.skip(), gr.skip(), source_panel(evidence), gr.skip(),
+                       operation_panel(evidence), "Menampilkan klaim tervalidasi…")
+            else:
+                status = update
+                yield gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), status
         try:
             response = await task
         except ValueError:
@@ -239,7 +259,7 @@ def build_app():
         outputs = [chat, session, question, sources, trace, operations, status]
         request = gr.on(
             triggers=[question.submit, send.click], fn=reply, inputs=[question, session],
-            outputs=outputs, trigger_mode="once", concurrency_limit=None,
+            outputs=outputs, trigger_mode="once", concurrency_limit=None, stream_every=0,
         )
         stop.click(cancelled, inputs=session, outputs=outputs, cancels=[request], queue=False)
         reset.click(clear, outputs=outputs, cancels=[request], queue=False)

@@ -22,9 +22,10 @@ def test_stream_and_follow_up_use_session_context(dashboard, monkeypatch):
         "metadata": {"source_url": "https://example.com/dns"},
     }
 
-    async def run(question, *, conversation, on_activity):
+    async def run(question, *, conversation, on_activity, on_claim):
         requests.append((question, conversation))
         on_activity("MCP terhubung.")
+        on_claim(answer, [item])
         return {
             "status": "answered", "answer": answer, "seconds": 0.25,
             "evidence": [item],
@@ -38,8 +39,10 @@ def test_stream_and_follow_up_use_session_context(dashboard, monkeypatch):
         frames = [frame async for frame in reply("Bagaimana diagnosis DNS?", ([], []))]
         assert all(len(frame) == 7 for frame in frames)
         assert any(frame[-1] == "MCP terhubung." for frame in frames[:-1])
-        assert not any(isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"
-                       for frame in frames[:-1])
+        streamed = [frame for frame in frames[:-1]
+                    if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"]
+        assert len(streamed) == 1
+        assert "[E1.1]" in streamed[0][0][-1]["content"]
         final = frames[-1]
         assert final[0][-1]["content"] == answer
         assert "https://example.com/dns" in final[3]
@@ -76,7 +79,7 @@ def test_closing_reply_cancels_agent_work(dashboard, monkeypatch):
     async def exercise():
         stopped = asyncio.Event()
 
-        async def run(question, *, conversation, on_activity):
+        async def run(question, *, conversation, on_activity, on_claim):
             try:
                 on_activity("Menjalankan alat")
                 await asyncio.Future()
@@ -105,7 +108,7 @@ def test_closing_reply_cancels_agent_work(dashboard, monkeypatch):
 def test_failure_does_not_enter_agent_context(dashboard, monkeypatch, status, error, message):
     reply = dashboard["reply"]
 
-    async def run(question, *, conversation, on_activity):
+    async def run(question, *, conversation, on_activity, on_claim):
         if status == "missing_key":
             raise ValueError("configuration missing")
         return {"status": status, "trace": [{"step": 1, "error": error}]}
@@ -116,4 +119,39 @@ def test_failure_does_not_enter_agent_context(dashboard, monkeypatch, status, er
         assert frames[-1][1][1] == []
 
     monkeypatch.setitem(reply.__globals__, "run", run)
+    asyncio.run(exercise())
+
+
+def test_multi_claims_stream_only_after_validation(dashboard, monkeypatch):
+    reply = dashboard["reply"]
+    item = {"citation": "E1.1", "tool": "search_knowledge", "text": "DNS resolver", "chunk_id": "dns"}
+
+    async def run(question, *, conversation, on_activity, on_claim):
+        on_activity("MCP terhubung.")
+        on_claim("Fakta: Periksa resolver. [E1.1]", [item])
+        on_claim("Rekomendasi: Uji konektivitas. [E1.1]", [item])
+        return {"status": "answered", "answer": "Fakta: Periksa resolver. [E1.1]\nRekomendasi: Uji konektivitas. [E1.1]",
+                "seconds": 0.1, "evidence": [item],
+                "trace": [{"step": 1, "observations": [item]}]}
+
+    monkeypatch.setitem(reply.__globals__, "run", run)
+
+    async def exercise():
+        frames = [frame async for frame in reply("Diagnosis DNS", ([], []))]
+        streamed = [frame[0][-1]["content"] for frame in frames[:-1]
+                    if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"]
+        assert len(streamed) == 2
+        assert all("[E1.1]" in frame[3] for frame in frames if isinstance(frame[0], list)
+                   and frame[0][-1]["role"] == "assistant")
+        cancelled = reply("Diagnosis DNS", ([], []))
+        async for frame in cancelled:
+            if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant":
+                break
+        await cancelled.aclose()
+        with pytest.raises(StopAsyncIteration):
+            await anext(cancelled)
+        assert streamed[0].count("[E1.1]") == 1
+        assert streamed[1].count("[E1.1]") == 2
+        assert frames[-1][0][-1]["content"].count("[E1.1]") == 2
+
     asyncio.run(exercise())
