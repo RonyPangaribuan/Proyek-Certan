@@ -12,6 +12,12 @@ from typing import Literal
 
 REFUSAL = "Tidak dapat menjawab dengan bukti yang tersedia."
 RAG = "search_knowledge"
+
+
+class MissingKnowledgeIndex(ValueError):
+    """The persisted document index has not been prepared."""
+
+
 RAG_SCHEMA = {
     "type": "object", "required": ["query"], "additionalProperties": False,
     "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 1000}},
@@ -69,7 +75,7 @@ class Agent:
         self.max_steps = max_steps
         self.timeout = timeout
 
-    async def run(self, question: str) -> dict:
+    async def run(self, question: str, *, conversation=(), on_activity=None) -> dict:
         trace, evidence, seen = [], {}, {}
         calls = [0]
         started = perf_counter()
@@ -77,7 +83,9 @@ class Agent:
         selected = []
         try:
             async with asyncio.timeout(self.timeout):
-                status, selected = await self._loop(question, trace, evidence, seen, calls)
+                status, selected = await self._loop(
+                    question, trace, evidence, seen, calls, conversation, on_activity
+                )
         except TimeoutError:
             status = "timeout"
         except Exception:
@@ -91,7 +99,9 @@ class Agent:
                 "evidence": selected, "trace": trace,
                 "seconds": round(perf_counter() - started, 4)}
 
-    async def _loop(self, question, trace, evidence, seen, calls):
+    async def _loop(self, question, trace, evidence, seen, calls, conversation, on_activity):
+        if on_activity:
+            on_activity("Memeriksa alat yang tersedia…")
         discovered = (await self.session.list_tools()).tools
         catalog = {tool.name: {"description": tool.description, "schema": tool.inputSchema}
                    for tool in discovered if tool.annotations and tool.annotations.readOnlyHint
@@ -102,7 +112,11 @@ class Agent:
             context = dict(list(evidence.items())[-24:])
             history = [{k: v for k, v in event.items() if k != "observations"} for event in trace]
             payload = {"question": question, "tools": catalog, "trace": history, "evidence": context}
+            if conversation:
+                payload["conversation"] = conversation
             calls[0] += 1
+            if on_activity:
+                on_activity(f"Langkah {step}: Gemini menyiapkan keputusan…")
             try:
                 decision = Decision.model_validate_json(await self.decide(json.dumps(payload)))
             except ValidationError:
@@ -127,8 +141,13 @@ class Agent:
                         event.update(error="invalid_claim", correction="Cite the exact observation for every ID and value; split claims with different sources")
                         continue
                     if self.review is not None:
-                        payload = json.dumps({"question": question, "selected": selected,
-                                              "claims": [claim.model_dump() for claim in decision.claims]})
+                        if on_activity:
+                            on_activity(f"Langkah {step}: memeriksa dukungan bukti dan sitasi…")
+                        review_payload = {"question": question, "selected": selected,
+                                          "claims": [claim.model_dump() for claim in decision.claims]}
+                        if conversation:
+                            review_payload["conversation"] = conversation
+                        payload = json.dumps(review_payload)
                         calls[0] += 1
                         try:
                             verdict = Review.model_validate_json(await self.review(payload))
@@ -160,11 +179,15 @@ class Agent:
                 continue
             seen[signature] = seen.get(signature, 0) + 1
             tool_started = perf_counter()
+            if on_activity:
+                on_activity(f"Menjalankan {name}…")
             try:
                 async with asyncio.timeout(40 if name == RAG else 15):
                     items, error = await self._observe(name, args)
             except TimeoutError:
                 items, error = [], "tool_timeout"
+            except MissingKnowledgeIndex:
+                items, error = [], "index_missing"
             except Exception:
                 items, error = [], "tool_unavailable"
             event["tool_seconds"] = round(perf_counter() - tool_started, 4)
@@ -172,6 +195,8 @@ class Agent:
                 seen[signature] = 2
             if error:
                 event.update(error=error, correction="Try a different query/tool or refuse")
+            if on_activity:
+                on_activity(f"`{name}` selesai." if not error else f"`{name}` · `{error}`")
             event["observations"] = []
             for index, item in enumerate(items, start=1):
                 key = f"E{step}.{index}"

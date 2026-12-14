@@ -6,6 +6,7 @@ CERTAN mencakup prioritisasi insiden dengan UCS/FIFO (M1), penugasan teknisi men
 
 ## Mulai di sini
 
+- **Milestone 5:** [peluncuran dashboard Gradio](#demonstrasi-milestone-5).
 - **Milestone 4:** [demonstrasi](#demonstrasi-milestone-4) dan [bukti teknis](evaluation/milestone-4/README.md).
 
 - **Milestone 3:** [panduan dan demonstrasi](docs/milestone-3/README.md), [pipeline dan sumber](docs/milestone-3/pipeline.md), [evaluasi dan keterbatasan](docs/milestone-3/evaluation.md).
@@ -130,3 +131,46 @@ ketepatan serta kelengkapan untuk setiap jawaban. Sumber alternatif boleh
 diterima bila benar-benar mendukung klaim. Hasil live ditulis bertahap,
 jadi hasil parsial dapat dibedakan dari run lengkap melalui jumlah kasus. Status kegagalan layanan bukan penolakan
 out-of-domain. Tes planner terskrip tidak mengukur kualitas Gemini.
+
+## Demonstrasi Milestone 5
+
+Atur `GEMINI_API_KEY` di lingkungan lokal. Dari root repositori, siapkan
+indeks ChromaDB dan basis data operasional sintetis lalu jalankan dashboard.
+
+```bash
+uv sync --locked
+uv run --locked python -m proyek_certan.knowledge.final_cli index
+uv run --locked python -m proyek_certan.knowledge.final_cli verify --index
+uv run --locked python -m proyek_certan.mcp_server --seed
+uv run --locked python app.py
+```
+
+Buka alamat lokal yang muncul di terminal. FastMCP diluncurkan melalui stdio
+oleh aplikasi. Gunakan `python app.py` jika lingkungan proyek sudah aktif.
+
+- Pilih contoh UCS → CSP dan kirim. Cocokkan urutan insiden serta tabel
+  teknisi/slot di **Bukti operasional FastMCP** dengan panggilan UCS lalu CSP
+  di **Jejak aktivitas agen**. Tidak ada penugasan yang disimpan.
+- Lanjutkan dengan pertanyaan yang merujuk insiden dari jawaban sebelumnya.
+  Agen menggunakan konteks empat giliran berhasil dan mengambil bukti untuk
+  pertanyaan saat ini. Coba “Siapa teknisi untuk insiden yang tadi
+  diprioritaskan?” dan periksa adanya panggilan alat baru. **Batalkan**
+  menghentikan giliran aktif tanpa menghapus riwayat selesai; **Percakapan
+  baru** juga mengosongkan konteks. Pekerjaan indeks yang sudah berjalan di
+  thread dapat selesai di latar belakang, tetapi hasilnya tidak dipakai.
+- Tanyakan cara diagnosis masalah DNS pada klien Windows dan buka kutipan
+  dari **Rujukan dokumen** untuk memeriksa potongan sumber dan tautannya.
+
+Dashboard mengalirkan aktivitas nyata saat penemuan alat, perencanaan,
+panggilan alat, dan pemeriksaan bukti. Jawaban final tampil sekaligus setelah
+validasi klaim dan sitasi. SDK Gemini memiliki API streaming, tetapi dengan
+skema JSON, fragmen keputusan belum merupakan objek yang dapat divalidasi.
+Menggabungkan fragmen secara internal tetap tidak memungkinkan token jawaban
+ditayangkan sebelum pemeriksaan bukti independen selesai. Implementasi ini
+mempertahankan panggilan JSON non-streaming; tidak ada simulasi ketikan.
+
+Jalankan `uv run --locked pytest` untuk regresi. Tes dashboard dengan
+respons terskrip memeriksa integrasi antarmuka, bukan kualitas Gemini.
+
+Dokumentasi laporan dapat merujuk SHA yang dipakai untuk menjalankan skenario
+demo, hasil aktual, dan tangkapan layar dari giliran yang sama.

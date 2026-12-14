@@ -1,0 +1,250 @@
+"""Dashboard Gradio untuk pendukung keputusan insiden jaringan kampus."""
+
+import asyncio
+from contextlib import suppress
+from html import escape
+import json
+from urllib.parse import urlsplit
+
+import gradio as gr
+
+from proyek_certan.agent_cli import run
+from proyek_certan.agent_core import RAG, REFUSAL
+
+
+EMPTY_SOURCES = "<p>Rujukan akan muncul setelah agen menyelesaikan giliran.</p>"
+EMPTY_TRACE = "Aktivitas agen akan muncul di sini."
+INITIAL_STATUS = "Siap menerima pertanyaan."
+EXAMPLES = [
+    "Prioritaskan insiden dengan UCS, lalu rekomendasikan teknisi dan slot dengan CSP.",
+    "Bagaimana cara mendiagnosis masalah DNS pada klien Windows?",
+]
+MAX_QUESTION_LENGTH = 2000
+CONTEXT_TURNS = 4
+DASHBOARD_CSS = """
+#agent-status { border-left: 3px solid var(--color-accent); padding-left: 12px; }
+#references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#references section { padding: 8px 0; border-bottom: 1px solid var(--border-color-primary); }
+@media (max-width: 700px) {
+    #operator-layout { flex-direction: column; }
+    #operator-layout > div { min-width: 0 !important; width: 100%; }
+    #conversation { max-height: 40dvh; }
+    #actions button { min-width: 0 !important; }
+}
+"""
+STATUS_MESSAGES = {
+    "refused": REFUSAL,
+    "timeout": "Agen melewati batas waktu. Coba lagi dengan pertanyaan yang lebih spesifik.",
+    "mcp_connection_failed": "MCP tidak dapat terhubung. Periksa konfigurasi dan jalankan kembali aplikasi.",
+    "planner_unavailable": "Gemini tidak dapat diakses. Periksa koneksi, kuota, dan konfigurasi API.",
+    "iteration_limit": "Agen mencapai batas langkah sebelum menemukan bukti yang cukup.",
+    "service_unavailable": "Layanan agen mengalami gangguan. Coba lagi.",
+    "missing_key": "Atur GEMINI_API_KEY sebelum menjalankan aplikasi.",
+}
+
+
+def source_panel(items):
+    cards = []
+    for item in items:
+        if item.get("tool") != RAG:
+            continue
+
+        metadata = item.get("metadata") or {}
+        title = metadata.get("title") or item.get("source") or "Dokumen"
+        url = metadata.get("source_url") or ""
+        try:
+            usable_url = urlsplit(url)
+        except ValueError:
+            usable_url = None
+        link = ""
+        if usable_url and usable_url.scheme in {"http", "https"} and usable_url.hostname:
+            link = (
+                f'<p><a href="{escape(url, quote=True)}" target="_blank" '
+                'rel="noopener noreferrer">Buka dokumen sumber</a></p>'
+            )
+        citation = escape(item["citation"])
+        excerpt = escape(item.get("text") or "")
+        chunk = escape(item.get("chunk_id") or "")
+        cards.append(
+            f"<details><summary>[{citation}] {escape(title)}</summary>"
+            f"<p><code>{chunk}</code></p><blockquote>{excerpt}</blockquote>{link}</details>"
+        )
+    return "".join(cards) or "<p>Tidak ada kutipan dokumen pada giliran ini.</p>"
+
+
+def operation_panel(items):
+    cards = []
+    for item in items:
+        if item.get("tool") == RAG:
+            continue
+        citation = escape(item["citation"])
+        tool = escape(item["tool"])
+        data = escape(json.dumps(item.get("data"), indent=2, ensure_ascii=False))
+        payload = item.get("data")
+        summary = ""
+        if item["tool"] == "prioritize_incidents" and isinstance(payload, dict):
+            order = " → ".join(map(str, payload.get("incident_ids", [])))
+            summary = f"<p>Urutan UCS: {escape(order)}</p>"
+        if item["tool"] == "recommend_assignments" and isinstance(payload, dict):
+            rows = "".join(
+                "<tr>" + "".join(f"<td>{escape(str(row.get(key, '—')))}</td>"
+                                  for key in ("incident_id", "technician_id", "slot")) + "</tr>"
+                for row in payload.get("assignments", [])
+            )
+            summary = (f"<p>Status CSP: {escape(str(payload.get('status', '—')))}</p>"
+                       "<table><thead><tr><th>Insiden</th><th>Teknisi</th><th>Slot</th></tr></thead>"
+                       f"<tbody>{rows}</tbody></table>")
+        cards.append(f"<section><strong>[{citation}] {tool}</strong>{summary}"
+                     f"<details><summary>Lihat data FastMCP</summary><pre>{data}</pre></details></section>")
+    return "".join(cards) or "<p>Tidak ada bukti operasional yang dirujuk.</p>"
+
+
+def activity_summary(events, evidence):
+    cited = {item["citation"] for item in evidence}
+    rows = []
+    for event in events:
+        step = event["step"]
+        target = event.get("tool") or event.get("action") or "validasi"
+        result = event.get("error") or "selesai"
+        observations = event.get("observations", [])
+        citations = ", ".join(
+            item["citation"] for item in observations if item["citation"] in cited
+        )
+        duration = event.get("tool_seconds", event.get("decision_seconds"))
+        elapsed = f"{duration:.2f} dtk" if duration is not None else "—"
+        rows.append(f"| {step} | `{target}` | `{result}` | {citations or '—'} | {elapsed} |")
+    if not rows:
+        return "Tidak ada aktivitas agen yang tercatat."
+    return "\n".join([
+        "| Langkah | Aksi | Status | Bukti dirujuk | Durasi |",
+        "| --- | --- | --- | --- | --- |",
+        *rows,
+    ])
+
+
+async def reply(question, session):
+    messages, conversation = session
+    question = question.strip()
+    if not question or len(question) > MAX_QUESTION_LENGTH:
+        yield (
+            gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(),
+            "Masukkan pertanyaan sepanjang 1–2000 karakter.",
+        )
+        return
+
+    turn = [*messages, {"role": "user", "content": question}]
+    status = "Menghubungkan ke MCP…"
+    yield turn, gr.skip(), "", EMPTY_SOURCES, EMPTY_TRACE, "", status
+
+    updates = asyncio.Queue()
+    task = asyncio.create_task(
+        run(question, conversation=conversation, on_activity=updates.put_nowait)
+    )
+    task.add_done_callback(lambda _: updates.put_nowait(None))
+    try:
+        while (update := await updates.get()) is not None:
+            status = update
+            yield gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), status
+        try:
+            response = await task
+        except ValueError:
+            response = {"status": "missing_key"}
+        except Exception:
+            response = {"status": "service_unavailable"}
+    finally:
+        if not task.done():
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+
+    outcome = response["status"]
+    evidence = response.get("evidence", [])
+    sources = source_panel(evidence)
+    trace = activity_summary(response.get("trace", []), evidence)
+    operations = operation_panel(evidence)
+    if outcome == "mcp_connection_failed":
+        status = "MCP gagal terhubung."
+    elif outcome == "missing_key":
+        status = "Konfigurasi Gemini belum tersedia."
+    elif outcome == "answered":
+        status = f"MCP terhubung · selesai dalam {response['seconds']:.1f} dtk."
+    else:
+        status = "Tidak ada bukti yang cukup." if outcome == "refused" else "Permintaan gagal."
+
+    answer = response.get("answer") or STATUS_MESSAGES.get(outcome, REFUSAL)
+    errors = {event.get("error") for event in response.get("trace", [])}
+    if outcome in {"refused", "iteration_limit"}:
+        hints = {
+            "index_missing": "Indeks ChromaDB belum tersedia. Jalankan penyiapan indeks di README.",
+            "database_unavailable": "Data operasional tidak tersedia. Siapkan ulang data sintetis.",
+            "tool_timeout": "Alat tidak merespons tepat waktu. Coba lagi.",
+            "tool_unavailable": "Alat pencarian tidak tersedia. Periksa indeks dan konfigurasi.",
+            "mcp_error": "Alat FastMCP gagal. Periksa layanan dan coba lagi.",
+        }
+        details = [hint for code, hint in hints.items() if code in errors]
+        answer = "\n".join([answer, *details])
+        if details:
+            status = "Pengambilan bukti terganggu."
+    if outcome == "answered" and response.get("answer"):
+        conversation = [
+            *conversation,
+            {"question": question, "answer": answer[:3000]},
+        ][-CONTEXT_TURNS:]
+
+    updated = [*turn, {"role": "assistant", "content": answer}]
+    yield updated, (updated, conversation), gr.skip(), sources, trace, operations, status
+
+
+def clear():
+    return [], ([], []), "", EMPTY_SOURCES, EMPTY_TRACE, "", INITIAL_STATUS
+
+
+def cancelled(session):
+    messages, _ = session
+    return messages, gr.skip(), gr.skip(), EMPTY_SOURCES, EMPTY_TRACE, "", "Permintaan dibatalkan."
+
+
+def build_app():
+    with gr.Blocks(title="CERTAN · Insiden jaringan kampus") as app:
+        gr.Markdown(
+            "# CERTAN\n"
+            "Pendukung keputusan untuk prioritisasi dan penanganan insiden jaringan kampus. "
+            "Data operasional sintetis. Operator memegang keputusan akhir; dashboard tidak menugaskan teknisi."
+        )
+        session = gr.State(([], []))
+        status = gr.Markdown(INITIAL_STATUS, label="Status", elem_id="agent-status")
+        with gr.Row(elem_id="operator-layout"):
+            with gr.Column(scale=3, min_width=300):
+                chat = gr.Chatbot(label="Percakapan", height=380, render_markdown=False,
+                                  elem_id="conversation")
+                question = gr.Textbox(
+                    label="Pertanyaan",
+                    placeholder="Contoh: Prioritaskan insiden dengan UCS dan rekomendasikan penugasan dengan CSP.",
+                    lines=2,
+                    max_lines=4,
+                )
+                with gr.Row(elem_id="actions"):
+                    send = gr.Button("Kirim", variant="primary")
+                    stop = gr.Button("Batalkan")
+                    reset = gr.Button("Percakapan baru")
+                gr.Examples(EXAMPLES, inputs=question, label="Contoh pertanyaan")
+            with gr.Column(scale=2, min_width=280, elem_id="references"):
+                gr.Markdown("### Rujukan dokumen")
+                sources = gr.HTML(EMPTY_SOURCES)
+                gr.Markdown("### Bukti operasional FastMCP")
+                operations = gr.HTML()
+                with gr.Accordion("Jejak aktivitas agen", open=False):
+                    trace = gr.Markdown(EMPTY_TRACE)
+
+        outputs = [chat, session, question, sources, trace, operations, status]
+        request = gr.on(
+            triggers=[question.submit, send.click], fn=reply, inputs=[question, session],
+            outputs=outputs, trigger_mode="once", concurrency_limit=None,
+        )
+        stop.click(cancelled, inputs=session, outputs=outputs, cancels=[request], queue=False)
+        reset.click(clear, outputs=outputs, cancels=[request], queue=False)
+    return app
+
+
+if __name__ == "__main__":
+    build_app().queue().launch(server_name="127.0.0.1", share=False, css=DASHBOARD_CSS)

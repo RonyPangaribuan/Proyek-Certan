@@ -9,11 +9,11 @@ from functools import lru_cache
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from proyek_certan.agent_core import Agent, REFUSAL
+from proyek_certan.agent_core import Agent, MissingKnowledgeIndex, REFUSAL
 from proyek_certan.gemini import GeminiPlanner
 
 
-async def run(question: str, *, planner=None) -> dict:
+async def run(question: str, *, planner=None, conversation=(), on_activity=None) -> dict:
     owned = planner is None
     planner = GeminiPlanner() if owned else planner
 
@@ -24,7 +24,7 @@ async def run(question: str, *, planner=None) -> dict:
 
         corpus = load_final_corpus()
         if not (corpus.database_path / "chroma.sqlite3").is_file():
-            raise ValueError("M3 index missing")
+            raise MissingKnowledgeIndex("M3 index missing")
         with VectorStore(corpus.database_path, model_name=corpus.manifest["embedding"]["model_name"]) as store:
             verify_index(store, corpus)
         return corpus
@@ -69,7 +69,10 @@ async def run(question: str, *, planner=None) -> dict:
         async with stdio_client(server) as (reader, writer), ClientSession(reader, writer) as session:
             async with asyncio.timeout(10):
                 await session.initialize()
-            return await Agent(planner, session, search, review=planner.review if owned else None).run(question)
+            if on_activity:
+                on_activity("MCP terhubung. Agen sedang memproses permintaan.")
+            agent = Agent(planner, session, search, review=planner.review if owned else None)
+            return await agent.run(question, conversation=conversation, on_activity=on_activity)
     except Exception:
         return {"status": "mcp_connection_failed", "message": REFUSAL, "evidence": [], "trace": []}
     finally:
