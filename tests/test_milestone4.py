@@ -168,6 +168,23 @@ def test_claims_reject_fabricated_operational_literals_and_citations():
                                evidence=["E1.1"])], evidence)
 
 
+def test_csp_recommendation_cannot_be_presented_as_completed_assignment():
+    from proyek_certan.agent_core import Claim, valid_claims
+
+    evidence = {"E2.1": {"tool": "recommend_assignments", "data": {
+        "assignments": [{"incident_id": "INC011", "technician_id": "TECH004",
+                         "slot": "SLOT_3"}]}}}
+    assert not valid_claims([
+        Claim(kind="fact", text="TECH004 ditugaskan ke INC011 pada SLOT_3.",
+              evidence=["E2.1"])
+    ], evidence)
+    assert valid_claims([
+        Claim(kind="recommendation",
+              text="CSP merekomendasikan TECH004 untuk INC011 pada SLOT_3.",
+              evidence=["E2.1"])
+    ], evidence)
+
+
 def test_transient_tool_retry_is_bounded():
     attempts = 0
 

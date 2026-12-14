@@ -36,6 +36,12 @@ def valid_claims(claims: list[Claim], evidence: dict) -> bool:
     for claim in claims:
         if any(key not in evidence for key in claim.evidence):
             return False
+        if (any(evidence[key].get("tool") == "recommend_assignments"
+                for key in claim.evidence)
+                and re.search(r"\b(?:ditugaskan|menugaskan|telah ditugaskan)\b",
+                              claim.text, re.I)):
+            # CSP proposes a schedule; it never commits an assignment.
+            return False
         source = json.dumps([
             evidence[key].get("data", evidence[key].get("text", ""))
             for key in claim.evidence

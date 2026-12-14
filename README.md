@@ -150,6 +150,8 @@ oleh aplikasi. Gunakan `python app.py` jika lingkungan proyek sudah aktif.
 - Pilih contoh UCS → CSP dan kirim. Cocokkan urutan insiden serta tabel
   teknisi/slot di **Bukti operasional FastMCP** dengan panggilan UCS lalu CSP
   di **Jejak aktivitas agen**. Tidak ada penugasan yang disimpan.
+  Validasi klaim menolak penyebutan rekomendasi CSP sebagai penugasan yang
+  sudah dilakukan; operator tetap memutuskan tindakan akhir.
 - Lanjutkan dengan pertanyaan yang merujuk insiden dari jawaban sebelumnya.
   Agen menggunakan konteks empat giliran berhasil dan mengambil bukti untuk
   pertanyaan saat ini. Coba “Siapa teknisi untuk insiden yang tadi
