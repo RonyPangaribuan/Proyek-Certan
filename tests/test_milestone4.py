@@ -174,10 +174,12 @@ def test_csp_recommendation_cannot_be_presented_as_completed_assignment():
     evidence = {"E2.1": {"tool": "recommend_assignments", "data": {
         "assignments": [{"incident_id": "INC011", "technician_id": "TECH004",
                          "slot": "SLOT_3"}]}}}
-    assert not valid_claims([
-        Claim(kind="fact", text="TECH004 ditugaskan ke INC011 pada SLOT_3.",
-              evidence=["E2.1"])
-    ], evidence)
+    for wording in ("TECH004 ditugaskan ke INC011 pada SLOT_3.",
+                    "TECH004 ditetapkan untuk INC011 pada SLOT_3.",
+                    "TECH004 penanggung jawab INC011 pada SLOT_3."):
+        assert not valid_claims([
+            Claim(kind="fact", text=wording, evidence=["E2.1"])
+        ], evidence)
     assert valid_claims([
         Claim(kind="recommendation",
               text="CSP merekomendasikan TECH004 untuk INC011 pada SLOT_3.",

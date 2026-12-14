@@ -38,7 +38,8 @@ def valid_claims(claims: list[Claim], evidence: dict) -> bool:
             return False
         if (any(evidence[key].get("tool") == "recommend_assignments"
                 for key in claim.evidence)
-                and re.search(r"\b(?:ditugaskan|menugaskan|telah ditugaskan)\b",
+                and re.search(r"\b(?:ditugaskan|menugaskan|ditetapkan|dialokasikan|"
+                              r"dijadwalkan|penanggung jawab)\b",
                               claim.text, re.I)):
             # CSP proposes a schedule; it never commits an assignment.
             return False

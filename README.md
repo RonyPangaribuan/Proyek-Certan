@@ -161,6 +161,10 @@ oleh aplikasi. Gunakan `python app.py` jika lingkungan proyek sudah aktif.
   thread dapat selesai di latar belakang, tetapi hasilnya tidak dipakai.
 - Tanyakan cara diagnosis masalah DNS pada klien Windows dan buka kutipan
   dari **Rujukan dokumen** untuk memeriksa potongan sumber dan tautannya.
+  Dokumen DNS saat ini terutama mendukung pemeriksaan awal konfigurasi IP dan
+  konektivitas klien; jangan menganggap ringkasan itu sebagai prosedur diagnosis
+  lengkap tanpa sumber tambahan. Jika bukti tidak cukup, agen harus membatasi
+  jawaban atau menolak klaim yang tidak didukung.
 
 Dashboard mengalirkan aktivitas nyata saat penemuan alat, perencanaan,
 panggilan alat, dan pemeriksaan bukti. Setelah keputusan lengkap lolos

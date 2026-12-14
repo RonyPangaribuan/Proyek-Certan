@@ -133,6 +133,33 @@ def test_failure_does_not_enter_agent_context(dashboard, monkeypatch, status, er
     asyncio.run(exercise())
 
 
+def test_recover_after_missing_index_in_same_session(dashboard, monkeypatch):
+    reply = dashboard["reply"]
+    calls = []
+    evidence = {"citation": "E1.1", "tool": "search_knowledge",
+                "text": "Periksa konfigurasi IP klien.", "chunk_id": "DOC02-0001"}
+
+    async def run(question, *, conversation, on_activity, on_claim):
+        calls.append((question, conversation))
+        if len(calls) == 1:
+            return {"status": "refused", "trace": [{"step": 1, "error": "index_missing"}]}
+        on_claim("Rekomendasi: Periksa konfigurasi IP klien. [E1.1]", [evidence])
+        return {"status": "answered", "answer": "Rekomendasi: Periksa konfigurasi IP klien. [E1.1]",
+                "seconds": 0.1, "evidence": [evidence], "trace": []}
+
+    async def exercise():
+        first = [frame async for frame in reply("Diagnosis DNS", ([], []))][-1]
+        assert "Indeks ChromaDB belum tersedia" in first[0][-1]["content"]
+        assert first[1][1] == []
+        second = [frame async for frame in reply("Periksa IP klien", first[1])][-1]
+        assert second[1][1][0]["question"] == "Periksa IP klien"
+        assert "[E1.1]" in second[0][-1]["content"]
+        assert calls[1][1] == []
+
+    monkeypatch.setitem(reply.__globals__, "run", run)
+    asyncio.run(exercise())
+
+
 def test_multi_claims_stream_only_after_validation(dashboard, monkeypatch):
     reply = dashboard["reply"]
     item = {"citation": "E1.1", "tool": "search_knowledge", "text": "DNS resolver", "chunk_id": "dns"}
