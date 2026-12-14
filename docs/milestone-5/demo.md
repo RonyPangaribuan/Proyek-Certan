@@ -41,7 +41,17 @@ Pada uji sebelumnya proses sempat gagal alokasi memori setelah dua pemuatan
 bobot bersamaan; pengulangan dengan pemuatan tunggal selesai tanpa crash,
 tetapi latensi dingin masih menjadi batas stabilitas.
 
-Suite akhir: 192 lulus, 2 dilewati. Kegagalan checksum historis tidak muncul
+## Perbaikan kesiapan startup
+
+Pada revisi berikutnya, `app.py` memuat embedding sebelum Gradio membuka
+alamat lokal. Uji DNS pertama setelah alamat tersedia: teks pertama 20,22
+detik, selesai 20,53 detik, dua frame klaim, dan status MCP selesai dalam
+8,1 detik. Pemanasan startup sendiri dapat lama; pengukuran durasi startup
+yang konsisten belum diperoleh, sehingga hasil ini tidak membuktikan latensi
+ujung-ke-ujung sejak proses dijalankan. Kegagalan indeks/model tetap
+menampilkan pesan dan dashboard masih dapat dibuka.
+
+Suite akhir: 193 lulus, 2 dilewati. Kegagalan checksum historis tidak muncul
 lagi pada run ini; pemeriksaan dan bukti historis tidak diubah.
 Tes terskrip terpisah memeriksa dua frame multi-klaim, sumber di setiap frame,
 penolakan klaim yang tidak lolos review atau sitasi, pembatalan generator,

@@ -73,6 +73,17 @@ def test_dashboard_launch_configuration_and_empty_input(dashboard):
     asyncio.run(exercise())
 
 
+def test_prepare_search_does_not_block_dashboard_without_index(dashboard, monkeypatch, tmp_path, capsys):
+    from types import SimpleNamespace
+    from proyek_certan.knowledge import final_corpus
+
+    prepare = dashboard["prepare_search"]
+    monkeypatch.setattr(final_corpus, "load_final_corpus",
+                        lambda: SimpleNamespace(database_path=tmp_path))
+    prepare()
+    assert "Indeks ChromaDB belum tersedia" in capsys.readouterr().out
+
+
 def test_closing_reply_cancels_agent_work(dashboard, monkeypatch):
     reply = dashboard["reply"]
 

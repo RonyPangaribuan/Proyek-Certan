@@ -266,5 +266,26 @@ def build_app():
     return app
 
 
+def prepare_search():
+    """Warm the cached embedding model before accepting dashboard requests."""
+    from proyek_certan.knowledge.embeddings import EmbeddingModel
+    from proyek_certan.knowledge.final_corpus import load_final_corpus
+
+    try:
+        corpus = load_final_corpus()
+        if not (corpus.database_path / "chroma.sqlite3").is_file():
+            print("Indeks ChromaDB belum tersedia; pencarian dokumen belum siap.")
+            return
+        EmbeddingModel(
+            model_name=corpus.manifest["embedding"]["model_name"],
+            cache_folder=corpus.model_cache,
+        ).dimension
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"Model embedding belum siap: {type(error).__name__}")
+    else:
+        print("Model embedding siap untuk pencarian dokumen.")
+
+
 if __name__ == "__main__":
+    prepare_search()
     build_app().queue().launch(server_name="127.0.0.1", share=False, css=DASHBOARD_CSS)

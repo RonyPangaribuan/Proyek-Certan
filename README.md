@@ -176,5 +176,8 @@ respons terskrip memeriksa integrasi antarmuka, bukan kualitas Gemini.
 Dokumentasi laporan dapat merujuk SHA yang dipakai untuk menjalankan skenario
 demo, hasil aktual, dan tangkapan layar dari giliran yang sama. Lihat
 [hasil uji dan alur video T05](docs/milestone-5/demo.md). Jalankan satu
-pertanyaan DNS sebelum merekam; pemuatan embedding pertama dapat melewati
-batas waktu pencarian meskipun cache model sudah tersedia di disk.
+pertanyaan DNS sebelum merekam. Pada peluncuran, dashboard kini memuat model
+embedding terlebih dahulu dan baru menerima koneksi setelah pesan
+`Model embedding siap untuk pencarian dokumen.` muncul; proses pertama ini
+dapat berlangsung lama. Bila indeks atau model tidak tersedia, dashboard
+tetap dapat dibuka dan memberi status kegagalan pencarian yang spesifik.
