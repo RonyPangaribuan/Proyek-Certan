@@ -41,8 +41,11 @@ def test_stream_and_follow_up_use_session_context(dashboard, monkeypatch):
         assert any(frame[-1] == "MCP terhubung." for frame in frames[:-1])
         streamed = [frame for frame in frames[:-1]
                     if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"]
-        assert len(streamed) == 1
-        assert "[E1.1]" in streamed[0][0][-1]["content"]
+        assert len(streamed) > 1
+        assert streamed[0][0][-1]["content"] != answer
+        assert streamed[-1][0][-1]["content"] == answer
+        assert "[E1.1]" not in streamed[0][0][-1]["content"]
+        assert "[E1.1]" in streamed[-1][0][-1]["content"]
         final = frames[-1]
         assert final[0][-1]["content"] == answer
         assert "https://example.com/dns" in final[3]
@@ -71,6 +74,36 @@ def test_dashboard_launch_configuration_and_empty_input(dashboard):
             assert frames[-1][-1] == "Masukkan pertanyaan sepanjang 1–2000 karakter."
 
     asyncio.run(exercise())
+
+
+def test_validated_token_stream_preserves_exact_text(dashboard):
+    line = "Fakta: Periksa DNS klien. [E1.1]"
+    tokens = dashboard["validated_text_tokens"](line)
+    assert len(tokens) > 1
+    assert "".join(tokens) == line
+
+
+def test_interrupted_model_stream_restarts_without_partial_json():
+    from types import SimpleNamespace
+
+    from httpx import ReadError
+    from proyek_certan.gemini import GeminiPlanner
+
+    async def stream(**request):
+        async def chunks():
+            yield SimpleNamespace(text='{"action":')
+            raise ReadError("stream interrupted")
+        return chunks()
+
+    async def complete(**request):
+        return SimpleNamespace(text='{"action":"refuse"}')
+
+    planner = GeminiPlanner.__new__(GeminiPlanner)
+    planner.client = SimpleNamespace(models=SimpleNamespace(
+        generate_content_stream=stream, generate_content=complete,
+    ))
+    result = asyncio.run(planner._generate("request", "instruction", {}, stream=True))
+    assert result == '{"action":"refuse"}'
 
 
 def test_prepare_search_does_not_block_dashboard_without_index(dashboard, monkeypatch, tmp_path, capsys):
@@ -178,9 +211,10 @@ def test_multi_claims_stream_only_after_validation(dashboard, monkeypatch):
         frames = [frame async for frame in reply("Diagnosis DNS", ([], []))]
         streamed = [frame[0][-1]["content"] for frame in frames[:-1]
                     if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"]
-        assert len(streamed) == 2
-        assert all("[E1.1]" in frame[3] for frame in frames if isinstance(frame[0], list)
-                   and frame[0][-1]["role"] == "assistant")
+        assert len(streamed) > 2
+        panel_updates = [frame[3] for frame in frames[:-1]
+                         if isinstance(frame[3], str) and "[E1.1]" in frame[3]]
+        assert len(panel_updates) == 1
         cancelled = reply("Diagnosis DNS", ([], []))
         async for frame in cancelled:
             if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant":
@@ -188,8 +222,8 @@ def test_multi_claims_stream_only_after_validation(dashboard, monkeypatch):
         await cancelled.aclose()
         with pytest.raises(StopAsyncIteration):
             await anext(cancelled)
-        assert streamed[0].count("[E1.1]") == 1
-        assert streamed[1].count("[E1.1]") == 2
+        assert streamed[0].count("[E1.1]") == 0
+        assert streamed[-1].count("[E1.1]") == 2
         assert frames[-1][0][-1]["content"].count("[E1.1]") == 2
 
     asyncio.run(exercise())

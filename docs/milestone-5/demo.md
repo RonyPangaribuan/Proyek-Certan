@@ -8,8 +8,9 @@ teknisi yang tampil adalah rekomendasi, bukan penugasan yang telah disimpan.
 
 Status alat tampil selama pemrosesan. Teks jawaban pertama muncul setelah
 keputusan JSON lengkap lolos validasi sitasi dan review bukti; generator Gradio
-menambahkan satu klaim per pembaruan dengan bukti tersedia di panel. Riwayat
-hanya disimpan pada akhir giliran. Ini bukan streaming token Gemini. Probe
+menayangkan teks klaim tervalidasi token demi token dengan bukti tersedia di
+panel. Riwayat hanya disimpan pada akhir giliran. Dashboard menggunakan API
+streaming Gemini untuk keputusan; fragmen mentah tidak dirender ke chat. Probe
 `generate_content_stream` dengan skema asli menghasilkan tiga fragmen yang
 setelah digabung lolos validasi sebagai keputusan `call`. Fragmen mentah tidak
 dikirim ke chat.
@@ -57,17 +58,38 @@ Tes terskrip terpisah memeriksa dua frame multi-klaim, sumber di setiap frame,
 penolakan klaim yang tidak lolos review atau sitasi, pembatalan generator,
 serta kasus indeks hilang. Indeks live tidak dihapus untuk menguji kegagalan.
 
+## Uji ulang dashboard (16 Desember 2026)
+
+Dua sesi lokal terpisah melalui antrean Gradio, memakai Gemini, FastMCP,
+dan ChromaDB nyata dengan cache embedding lokal. Kriteria: giliran UCS-CSP
+menampilkan kedua alat, follow-up mengembalikan INC011 dan TECH004,
+dan DNS menampilkan pencarian serta kutipan DOC02.
+
+| Sesi | UCS-CSP | Follow-up | DNS | Reset |
+| --- | --- | --- | --- | --- |
+| 1 | Gagal pada planner (39,00 dtk) | Jawaban sesuai (28,10 dtk), tetapi giliran sebelumnya gagal sehingga bukan bukti konteks | Lulus (11,90 dtk) | Lulus |
+| 2 | Lulus (28,22 dtk) | Gagal pada planner (34,13 dtk) | Lulus (29,00 dtk) | Lulus |
+
+Sebelum penambahan fallback stream, satu sesi menuntaskan ketiga skenario
+secara berurutan dengan konteks dan sumber baru. Pada kode terakhir, kegagalan
+planner di dua sesi tidak merusak chat: pertanyaan DNS sesudahnya tetap
+berhasil. Fallback akibat stream terputus diverifikasi terpisah dengan tes
+deterministik, bukan dianggap berhasil pada dua gangguan live tersebut.
+Regresi kode terakhir: 201 lulus, 2 skip. Latensi dan ketersediaan Gemini
+masih membatasi klaim stabilitas maksimal.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.
-- **0:20–1:05** — Kirim prompt UCS → CSP. Tunjukkan dua pembaruan klaim,
+- **0:20–1:05** — Kirim prompt UCS → CSP. Tunjukkan teks tervalidasi yang mengalir,
   jejak urutan alat, dan cocokkan baris prioritas pertama dengan tabel.
 - **1:05–1:35** — Kirim follow-up di sesi yang sama. Buka jejak
   `recommend_assignments` untuk memperlihatkan bukti baru.
 - **1:35–2:25** — Jalankan DNS Windows dan buka panel sitasi. Cocokkan
   pemeriksaan IP/konektivitas dengan bagian klien pada dokumen sumber.
 - **2:25–2:50** — Tunjukkan Batalkan dan Percakapan baru, lalu jelaskan
-  bahwa streaming berjalan per klaim tervalidasi, bukan per token.
+  bahwa token yang ditayangkan berasal dari klaim yang sudah divalidasi,
+  bukan fragmen JSON mentah Gemini.
 
 Siapkan cache model dan coba DNS sekali pada proses demo sebelum merekam.
 Jika waktu tunggu dipotong dalam video, beri tanda potongan dan gunakan

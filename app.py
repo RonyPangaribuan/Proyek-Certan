@@ -4,6 +4,7 @@ import asyncio
 from contextlib import suppress
 from html import escape
 import json
+import re
 from urllib.parse import urlsplit
 
 import gradio as gr
@@ -170,6 +171,11 @@ def activity_summary(events, evidence):
     ])
 
 
+def validated_text_tokens(line):
+    """Reveal approved text incrementally without exposing unreviewed model JSON."""
+    return re.findall(r"\S+\s*", line)
+
+
 async def reply(question, session):
     messages, conversation = session
     question = question.strip()
@@ -186,6 +192,7 @@ async def reply(question, session):
 
     updates = asyncio.Queue()
     streamed_claims = []
+    panels_published = False
 
     def publish_activity(message):
         updates.put_nowait(("activity", message))
@@ -205,11 +212,20 @@ async def reply(question, session):
                 break
             if kind == "claim":
                 line, evidence = update
+                approved = "\n".join(streamed_claims)
+                current = ""
+                for token in validated_text_tokens(line):
+                    current += token
+                    partial = f"{approved}\n{current}" if approved else current
+                    sources = gr.skip()
+                    operations = gr.skip()
+                    if not panels_published:
+                        sources, operations = source_panel(evidence), operation_panel(evidence)
+                        panels_published = True
+                    yield ([*turn, {"role": "assistant", "content": partial}],
+                           gr.skip(), gr.skip(), sources, gr.skip(),
+                           operations, "Mengalirkan teks tervalidasi…")
                 streamed_claims.append(line)
-                partial = "\n".join(streamed_claims)
-                yield ([*turn, {"role": "assistant", "content": partial}],
-                       gr.skip(), gr.skip(), source_panel(evidence), gr.skip(),
-                       operation_panel(evidence), "Menampilkan klaim tervalidasi…")
             else:
                 status = update
                 yield gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), status
@@ -300,6 +316,7 @@ def build_app():
                     with gr.Row(elem_id="operator-layout"):
                         with gr.Column(scale=3, min_width=300):
                             chat = gr.Chatbot(label="Percakapan", height=430, render_markdown=False,
+                                              buttons=["copy", "copy_all"],
                                               elem_id="conversation")
                             question = gr.Textbox(
                                 label="Pertanyaan operator",
@@ -339,10 +356,11 @@ def build_app():
         outputs = [chat, session, question, sources, trace, operations, status]
         request = gr.on(
             triggers=[question.submit, send.click], fn=reply, inputs=[question, session],
-            outputs=outputs, trigger_mode="once", concurrency_limit=None, stream_every=0,
+            outputs=outputs, trigger_mode="once", concurrency_limit=1, stream_every=0,
         )
         stop.click(cancelled, inputs=session, outputs=outputs, cancels=[request], queue=False)
         reset.click(clear, outputs=outputs, cancels=[request], queue=False)
+        chat.clear(clear, outputs=outputs, cancels=[request], queue=False)
     return app
 
 

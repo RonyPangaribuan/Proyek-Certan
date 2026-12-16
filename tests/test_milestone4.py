@@ -89,6 +89,101 @@ def test_claim_callback_only_receives_reviewed_current_turn_evidence():
     assert result["evidence"][0]["citation"] == "E1.1"
 
 
+def test_unused_selected_citation_is_rejected_before_review():
+    decisions = iter([
+        {"action": "call", "tool": "search_knowledge", "arguments": {"query": "Wi-Fi"}},
+        {"action": "answer", "evidence": ["E1.1", "E1.2"], "claims": [
+            {"kind": "fact", "text": "Bandingkan semua klien dengan sebagian klien.",
+             "evidence": ["E1.1"]}]},
+        {"action": "answer", "evidence": ["E1.1"], "claims": [
+            {"kind": "fact", "text": "Bandingkan semua klien dengan sebagian klien.",
+             "evidence": ["E1.1"]}]},
+    ])
+
+    async def planner(payload):
+        return json.dumps(next(decisions))
+
+    async def retrieve(query):
+        return [{"text": "Check whether all or only some clients fail to connect."},
+                {"text": "Inspect the log on one client."}]
+
+    reviewed = []
+
+    async def review(payload):
+        reviewed.append(json.loads(payload))
+        return '{"supported":true}'
+
+    result = asyncio.run(Agent(planner, EmptySession(), retrieve, review=review).run(
+        "Bagaimana menentukan cakupan klien Wi-Fi?"))
+    assert result["status"] == "answered"
+    assert result["trace"][1]["error"] == "invalid_claim"
+    assert "Remove selected citations" in result["trace"][1]["correction"]
+    assert len(reviewed) == 1
+    assert [item["citation"] for item in result["evidence"]] == ["E1.1"]
+
+
+def test_client_dhcp_claim_rejects_server_only_citation():
+    from proyek_certan.agent_core import Claim, valid_claims
+
+    evidence = {
+        "server": {"tool": "search_knowledge", "text": "Verify that only the DHCP server is listening on UDP port 67 and 68."},
+        "client": {"tool": "search_knowledge", "text": "There is no firewall blocking ports 67 and 68 UDP on the client computer."},
+    }
+    claim = lambda keys: Claim(kind="fact", text="Periksa UDP 67 dan 68 pada komputer klien.", evidence=keys)
+    assert not valid_claims([claim(["server", "client"])], evidence)
+    assert valid_claims([claim(["client"])], evidence)
+
+
+def test_mixed_procedural_question_cannot_end_with_operational_record_only():
+    from proyek_certan.agent_core import Agent
+
+    class OperationalSession(EmptySession):
+        async def list_tools(self):
+            from types import SimpleNamespace
+            tool = SimpleNamespace(name="get_incident", description="Get incident",
+                                   inputSchema={"type": "object", "properties": {},
+                                                "additionalProperties": False},
+                                   annotations=SimpleNamespace(readOnlyHint=True, destructiveHint=False))
+            return SimpleNamespace(tools=[tool])
+
+        async def call_tool(self, name, args):
+            from types import SimpleNamespace
+            return SimpleNamespace(isError=False, structuredContent={"ok": True,
+                "data": {"incident_id": "INC003", "affected_users": 120}})
+
+    decisions = iter([
+        {"action": "call", "tool": "get_incident"},
+        {"action": "answer", "evidence": ["E1.1"], "claims": [
+            {"kind": "fact", "text": "INC003 berdampak pada 120 pengguna.", "evidence": ["E1.1"]}]},
+        {"action": "call", "tool": "search_knowledge", "arguments": {"query": "DHCP client ports"}},
+        {"action": "refuse"},
+    ])
+
+    async def planner(payload):
+        return json.dumps(next(decisions))
+
+    async def retrieve(query):
+        return [{"text": "Check UDP ports 67 and 68 on the client computer."}]
+
+    result = asyncio.run(Agent(planner, OperationalSession(), retrieve).run(
+        "Berapa pengguna INC003 dan port UDP DHCP mana yang harus diperiksa pada klien?"))
+    assert result["trace"][1]["error"] == "missing_knowledge_evidence"
+    assert result["trace"][2]["tool"] == "search_knowledge"
+
+
+def test_reviewer_request_for_more_evidence_restricts_next_decision():
+    from proyek_certan.gemini import GeminiPlanner
+
+    planner = GeminiPlanner.__new__(GeminiPlanner)
+    async def capture(payload, instruction, schema):
+        assert schema["properties"]["action"]["enum"] == ["call", "refuse"]
+        return "{}"
+    planner._generate = capture
+    payload = {"tools": {}, "trace": [{"error": "insufficient_support",
+        "review_feedback": "Retrieve a cross-client checklist"}], "evidence": {"E1.1": {}}}
+    asyncio.run(planner(json.dumps(payload)))
+
+
 def test_invalid_citation_and_duplicate_limit():
     async def planner(payload):
         step = len(json.loads(payload)["trace"])
@@ -145,14 +240,18 @@ def test_mcp_connection_failure(monkeypatch):
     from contextlib import asynccontextmanager
     from proyek_certan import agent_cli
 
+    attempts = []
+
     @asynccontextmanager
     async def broken_connection(server):
+        attempts.append(server)
         raise OSError("failed to start process")
         yield
 
     monkeypatch.setattr(agent_cli, "stdio_client", broken_connection)
     result = asyncio.run(agent_cli.run("DNS", planner=object()))
     assert result["status"] == "mcp_connection_failed"
+    assert len(attempts) == 2
 
 
 def test_claims_reject_fabricated_operational_literals_and_citations():

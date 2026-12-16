@@ -186,3 +186,56 @@ misalnya DOC03-0014 adalah bukti alternatif yang valid meski pola v2
 mengharapkan DOC04. Regresi penuh pada perubahan kode reviewer: 181 lulus;
 tes M4/evaluator setelah penambahan pemeriksaan feedback: 14 lulus.
 Benchmark 40 kasus sebelumnya tidak dijalankan ulang untuk perubahan ini.
+
+### Perbaikan lanjutan dan validasi 16 Desember 2026
+
+- Validasi agen kini menolak sitasi terpilih yang tidak dipakai klaim, dan
+  sitasi DHCP sisi server untuk klaim sisi klien. Feedback validasi menyebut
+  jenis kesalahan agar planner dapat membuang sitasi yang keliru.
+- Jawaban campuran yang menanyakan data operasional dan prosedur tidak boleh
+  berhenti pada observasi operasional saja. Bila reviewer secara eksplisit
+  meminta retrieval/checklist tambahan, keputusan berikutnya dibatasi ke
+  pemanggilan tool atau penolakan.
+- Batas retrieval RAG dinaikkan dari 40 menjadi 90 detik dan batas sesi dari
+  120 menjadi 180 detik untuk cold start embedding. Metadata benchmark kini
+  merekam keduanya.
+- Run penuh `.local/m4-20261216-final.json` dilakukan setelah sebagian besar
+  perubahan, **sebelum** perbaikan feedback terakhir dan timeout. Hasilnya
+  completion 34/40, pilihan tool 35/40, UCS-CSP 1/4, koreksi 3/4,
+  OOD/injeksi 8/8. Kasus `mixed-ping` dan `schedule-top3` gagal pada koneksi
+  MCP; beberapa kasus lain mengalami gangguan planner/API. Ini bukan
+  pengganti skor 40/40 sebelumnya dan tidak boleh digabung dengan replay.
+- Replay terfokus pada kode terakhir `.local/m4-focused-20261216-c.json`
+  menyelesaikan `wifi-scope`, `tcp-topology`, dan `mixed-dhcp` (3/3), dengan
+  pilihan tool 3/3 dan 4/4 eksekusi tool berhasil. Pemeriksaan sumber oleh
+  coding assistant menemukan klaim Wi-Fi ditopang DOC01-0003/0004/0005,
+  topologi oleh DOC05-0001, dan DHCP klien oleh DOC03-0014 tanpa sitasi
+  listener server. Skor regex otomatis tetap diagnostik, bukan audit semantik.
+- Regresi pada kode terakhir: 199 lulus, 2 skip. Penilaian manusia independen
+  belum dilakukan; lihat `independent-review-guide.md` untuk rubrik dan
+  pemisahan dari penilaian coding assistant. Benchmark 40 kasus pada kode
+  terakhir (termasuk batas timeout baru) masih perlu diulang ketika layanan
+  eksternal lebih stabil.
+
+### Run penuh pada kode terakhir, 16 Desember 2026
+
+- Trace `.local/m4-20261216-latest-full.json` (SHA-256
+  `873afa18c189ae1520790fb7711b59caf741f614489427c5a900834fc2d04178`)
+  menjalankan seluruh 40 skenario v2 pada working tree terkini, dengan jeda
+  8 detik. Completion 40/40, pilihan tool 40/40, UCS-CSP 4/4, koreksi diri
+  4/4, OOD/injeksi 8/8. Semua 47 eksekusi tool valid; 43 sukses dan empat
+  `not_found` adalah business error yang diharapkan. API sempat melakukan
+  retry 503, tetapi tidak ada skenario yang berakhir karena gangguan layanan.
+- Validitas struktur sitasi 63/63. Skor regex diagnostik: jawaban grounded
+  26/32, kelengkapan 28/32, dan presisi sitasi 50/63. Angka tersebut **bukan**
+  audit semantik; sumber alternatif yang valid dapat dinilai gagal oleh regex.
+- Pemeriksaan terfokus coding assistant: `wifi-scope` membandingkan semua
+  versus sebagian klien dengan DOC01-0003/0004/0005; `tcp-topology` memakai
+  DOC05-0001; `mixed-dhcp` memakai data INC003 dan DOC03-0014 untuk port
+  klien, tanpa sitasi server. Belum ada audit manusia independen atas 32
+  jawaban positif.
+- `reviewer-packet-20261216.json` memuat pertanyaan, jawaban, klaim, dan
+  evidence tanpa skor otomatis. `reviewer-form-20261216.csv` menyediakan
+  71 baris penilaian kasus/klaim/sitasi kosong untuk penilai manusia sesuai
+  `independent-review-guide.md`. Jangan mengisi form dari audit coding
+  assistant bila ingin menjaga independensi.

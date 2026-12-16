@@ -36,6 +36,8 @@ def valid_claims(claims: list[Claim], evidence: dict) -> bool:
     for claim in claims:
         if any(key not in evidence for key in claim.evidence):
             return False
+        if client_server_mismatch(claim, evidence):
+            return False
         if (any(evidence[key].get("tool") == "recommend_assignments"
                 for key in claim.evidence)
                 and re.search(r"\b(?:ditugaskan|menugaskan|ditetapkan|dialokasikan|"
@@ -53,6 +55,19 @@ def valid_claims(claims: list[Claim], evidence: dict) -> bool:
                for value in re.findall(literals, claim.text, re.I)):
             return False
     return True
+
+
+def client_server_mismatch(claim: Claim, evidence: dict) -> bool:
+    if not re.search(r"\b(?:klien|client)\b", claim.text, re.I):
+        return False
+    for key in claim.evidence:
+        item = evidence.get(key, {})
+        source_text = item.get("text", "")
+        if (item.get("tool") == RAG and
+                re.search(r"\b(?:DHCP server|server DHCP)\b", source_text, re.I) and
+                not re.search(r"\b(?:klien|client)\b", source_text, re.I)):
+            return True
+    return False
 
 
 class Decision(BaseModel):
@@ -74,7 +89,7 @@ class Agent:
     """Discover tools, process observations and render only selected evidence."""
 
     def __init__(self, decide: Callable[[str], Awaitable[str]], session,
-                 retrieve: Callable[[str], Awaitable[list]], *, review=None, max_steps=8, timeout=120):
+                 retrieve: Callable[[str], Awaitable[list]], *, review=None, max_steps=8, timeout=180):
         self.decide = decide
         self.session = session
         self.retrieve = retrieve
@@ -149,9 +164,23 @@ class Agent:
                 if decision.evidence and all(key in evidence for key in decision.evidence):
                     selected = [evidence[key] for key in dict.fromkeys(decision.evidence)]
                     cited = {item["citation"]: item for item in selected}
-                    if (decision.claims and not valid_claims(decision.claims, cited)
+                    if (all(item["tool"] != RAG for item in selected)
+                            and re.search(r"\b(?:dan|serta)\b", question, re.I)
+                            and re.search(r"\b(?:port|protokol|diagnosis|langkah|cara|checklist|periksa)\b",
+                                          question, re.I)):
+                        event.update(error="missing_knowledge_evidence",
+                                     correction="The question also asks for procedural knowledge; search_knowledge before answering")
+                        continue
+                    used_citations = {key for claim in decision.claims for key in claim.evidence}
+                    if (decision.claims and (used_citations != set(cited)
+                                            or not valid_claims(decision.claims, cited))
                             or getattr(self.decide, "requires_claims", False) and not decision.claims):
-                        event.update(error="invalid_claim", correction="Cite the exact observation for every ID and value; split claims with different sources")
+                        correction = "Every selected citation must support a claim; cite the exact observation for every ID and value"
+                        if any(client_server_mismatch(claim, cited) for claim in decision.claims):
+                            correction = "A client-side DHCP claim cites a server-only observation. Remove that citation and use client-side evidence."
+                        elif used_citations != set(cited):
+                            correction = "Remove selected citations not used by any claim, or cite them only where they directly support the claim."
+                        event.update(error="invalid_claim", correction=correction)
                         continue
                     if self.review is not None:
                         if on_activity:
@@ -195,7 +224,7 @@ class Agent:
             if on_activity:
                 on_activity(f"Menjalankan {name}…")
             try:
-                async with asyncio.timeout(40 if name == RAG else 15):
+                async with asyncio.timeout(90 if name == RAG else 15):
                     items, error = await self._observe(name, args)
             except TimeoutError:
                 items, error = [], "tool_timeout"

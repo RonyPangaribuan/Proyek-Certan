@@ -123,7 +123,8 @@ async def main():
         "dataset_version": dataset["version"], "model_requested": "gemini-2.5-flash",
         "embedding": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
         "retrieval": {"dense_depth": 8, "direct": 5, "neighbor_seeds": 3, "radius": 1},
-        "agent": {"max_steps": 8, "session_timeout_seconds": 120},
+        "agent": {"max_steps": 8, "session_timeout_seconds": 180,
+                  "rag_tool_timeout_seconds": 90},
         "dependencies": {name: version(name) for name in
                          ("google-genai", "mcp", "chromadb", "sentence-transformers", "pydantic")},
     }

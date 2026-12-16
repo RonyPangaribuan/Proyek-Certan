@@ -15,7 +15,7 @@ from proyek_certan.gemini import GeminiPlanner
 
 async def run(question: str, *, planner=None, conversation=(), on_activity=None, on_claim=None) -> dict:
     owned = planner is None
-    planner = GeminiPlanner() if owned else planner
+    planner = GeminiPlanner(stream_decisions=on_claim is not None) if owned else planner
 
     @lru_cache(maxsize=1)
     def verified_corpus():
@@ -66,15 +66,25 @@ async def run(question: str, *, planner=None, conversation=(), on_activity=None,
         command=sys.executable, args=["-m", "proyek_certan.mcp_server"], env=child_env,
     )
     try:
-        async with stdio_client(server) as (reader, writer), ClientSession(reader, writer) as session:
-            async with asyncio.timeout(10):
-                await session.initialize()
-            if on_activity:
-                on_activity("MCP terhubung. Agen sedang memproses permintaan.")
-            agent = Agent(planner, session, search, review=planner.review if owned else None)
-            return await agent.run(question, conversation=conversation,
-                                   on_activity=on_activity, on_claim=on_claim)
-    except Exception:
+        for attempt in range(2):
+            initialized = False
+            try:
+                async with stdio_client(server) as (reader, writer), ClientSession(reader, writer) as session:
+                    async with asyncio.timeout(10):
+                        await session.initialize()
+                    initialized = True
+                    if on_activity:
+                        on_activity("MCP terhubung. Agen sedang memproses permintaan.")
+                    agent = Agent(planner, session, search, review=planner.review if owned else None)
+                    return await agent.run(question, conversation=conversation,
+                                           on_activity=on_activity, on_claim=on_claim)
+            except Exception:
+                # Retry only startup. Never replay a turn that may have emitted claims.
+                if initialized or attempt == 1:
+                    break
+                if on_activity:
+                    on_activity("MCP belum terhubung. Mencoba sekali lagi…")
+                await asyncio.sleep(0.5)
         return {"status": "mcp_connection_failed", "message": REFUSAL, "evidence": [], "trace": []}
     finally:
         if owned:

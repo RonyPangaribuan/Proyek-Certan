@@ -173,13 +173,15 @@ Pada layar sempit, bagian-bagian itu tersusun vertikal.
 
 Dashboard mengalirkan aktivitas nyata saat penemuan alat, perencanaan,
 panggilan alat, dan pemeriksaan bukti. Setelah keputusan lengkap lolos
-validasi sitasi dan review dukungan bukti, generator mengirim satu pembaruan
-chat per klaim beserta panel sumbernya. Riwayat sesi baru disimpan pada
-pembaruan akhir. Tidak ada jeda ketikan buatan. SDK Gemini memiliki API streaming, tetapi dengan
-skema JSON, fragmen keputusan belum merupakan objek yang dapat divalidasi.
-Menggabungkan fragmen secara internal tetap tidak memungkinkan token jawaban
-ditayangkan sebelum pemeriksaan bukti independen selesai. Implementasi ini
-mempertahankan panggilan JSON non-streaming; tidak ada simulasi ketikan.
+validasi sitasi dan review dukungan bukti, generator menayangkan teks klaim
+tervalidasi token demi token beserta panel sumbernya. Riwayat sesi baru
+disimpan pada pembaruan akhir. Dashboard menerima keputusan dari API streaming
+Gemini dan merakit fragmen JSON di server. Chat hanya menampilkan hasil setelah
+validasi, sehingga teks tidak muncul serentak dengan generasi mentah model.
+Panel bukti dikirim sekali selama streaming agar kutipan tetap dapat dibuka
+tanpa dirender ulang pada setiap potongan teks.
+Permintaan agen diproses satu per satu pada antrean Gradio untuk menghindari
+pemuatan embedding dan panggilan model bersamaan yang membebani demo lokal.
 
 Jalankan `uv run --locked pytest` untuk regresi. Tes dashboard dengan
 respons terskrip memeriksa integrasi antarmuka, bukan kualitas Gemini.
