@@ -78,6 +78,41 @@ deterministik, bukan dianggap berhasil pada dua gangguan live tersebut.
 Regresi kode terakhir: 201 lulus, 2 skip. Latensi dan ketersediaan Gemini
 masih membatasi klaim stabilitas maksimal.
 
+Pemeriksaan terfokus lanjutan pada branch `milestone-5`, satu sesi Gradio:
+`planner_unavailable` tidak terulang. Giliran UCS-CSP (32,22 dtk) berhasil
+memanggil kedua alat, tetapi enam kandidat jawaban (langkah 3–8) ditolak
+sebagai `invalid_claim` sehingga giliran gagal. Log Gemini menunjukkan stream
+selesai tanpa galat transport; alasan spesifik penolakan klaim tidak
+tercatat oleh probe. Follow-up (10,02 dtk) berhasil dengan panggilan UCS dan
+CSP baru, tetapi bukan bukti penggunaan konteks dari giliran pertama yang
+gagal. Penyebab kegagalan planner sebelumnya tetap belum terverifikasi.
+Tidak ada perubahan kode atau pengulangan sesi.
+
+Verifikasi logging (16 Desember 2026, satu sesi Gradio): UCS → CSP lulus
+dalam 36,63 dtk setelah empat `invalid_claim` yang berhasil dikoreksi.
+Pertanyaan lanjutan lulus dalam 17,93 dtk setelah satu `invalid_arguments`;
+giliran itu mengambil rekomendasi baru dan menampilkan INC011/TECH004.
+`planner_unavailable` tidak terulang dan tidak ada log kegagalan planner
+atau reviewer pada sesi ini. Empat tes logging terkait lulus, termasuk
+HTTP 429/503, exception tanpa status, dan kegagalan reviewer dengan status
+dari objek respons. Log tidak memuat pesan exception atau data permintaan.
+
+### Verifikasi stabilitas satu sesi (16 Desember 2026)
+
+Satu sesi browser baru pada dashboard lokal branch `milestone-5`; aplikasi
+menyiapkan embedding dari cache. Durasi diukur dari klik Kirim hingga status
+akhir di browser. Tidak ada reset atau pengulangan.
+
+| Giliran | Status | Durasi |
+| --- | --- | --- |
+| 1. UCS → CSP | UCS selesai pada langkah 1 (0,11 dtk), lalu CSP pada langkah 2 (0,06 dtk). Tiga kandidat ditolak sebagai `invalid_claim`, lalu planner gagal pada langkah 6. | 26,66 dtk |
+| 2. Teknisi untuk insiden pertama | Tidak dikirim setelah Gemini menolak permintaan pada giliran 1; konteks tidak terverifikasi. | — |
+| 3. Diagnosis DNS Windows | Tidak dikirim; retrieval ChromaDB dan pembukaan sitasi DNS tidak terverifikasi pada sesi ini. | — |
+
+Log server: `planner_unavailable step=6 exception_type=ClientError http_status=429 duration_seconds=2.9421`.
+Tidak ada timeout atau kegagalan reviewer yang tercatat. Percobaan dihentikan
+karena respons HTTP 429, bukan karena batas waktu.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.

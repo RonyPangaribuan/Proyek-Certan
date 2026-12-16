@@ -63,12 +63,16 @@ class EmptySession:
         return SimpleNamespace(tools=[])
 
 
-def test_claim_callback_only_receives_reviewed_current_turn_evidence():
+@pytest.mark.parametrize("include_top_level_evidence", [True, False])
+def test_claim_callback_only_receives_reviewed_current_turn_evidence(include_top_level_evidence):
     published = []
     call = {"action": "call", "tool": "search_knowledge", "arguments": {"query": "DNS"}}
     def answer(text, citation):
-        return {"action": "answer", "evidence": ["E1.1"], "claims": [
+        decision = {"action": "answer", "claims": [
             {"kind": "fact", "text": text, "evidence": [citation]}]}
+        if include_top_level_evidence:
+            decision["evidence"] = ["E1.1"]
+        return decision
 
     decisions = iter([call, answer("Invalid reference", "E9.1"),
                       answer("Unsupported content", "E1.1"), answer("Check IP", "E1.1")])
@@ -328,18 +332,50 @@ def test_invalid_operational_record_is_a_business_response(tmp_path, monkeypatch
     assert get_incident("INC001")["error"] == "invalid_database_record"
 
 
-@pytest.mark.parametrize("http_code", [429, 503])
-def test_planner_service_failure_has_safe_status(http_code):
+@pytest.mark.parametrize("http_code", [429, 503, None])
+def test_planner_service_failure_has_safe_status(http_code, caplog):
     class ProviderError(Exception):
         code = http_code
 
     async def planner(payload):
         raise ProviderError("sensitive provider error detail")
 
-    response = asyncio.run(Agent(planner, EmptySession(), None).run("DNS"))
+    response = asyncio.run(Agent(planner, EmptySession(), None).run("private prompt"))
     assert response["status"] == "planner_unavailable"
     assert response["trace"][0]["http_status"] == http_code
+    assert response["trace"][0]["exception_type"] == "ProviderError"
+    assert response["trace"][0]["failure_seconds"] >= 0
+    assert f"exception_type=ProviderError http_status={http_code} duration_seconds=" in caplog.text
+    assert "sensitive provider" not in caplog.text
+    assert "private prompt" not in caplog.text
     assert "sensitive provider" not in json.dumps(response)
+
+
+def test_reviewer_service_failure_logs_http_response_metadata_only(caplog):
+    import httpx
+
+    decisions = iter([
+        '{"action":"call","tool":"search_knowledge","arguments":{"query":"DNS"}}',
+        '{"action":"answer","evidence":["E1.1"]}',
+    ])
+
+    async def planner(payload):
+        return next(decisions)
+
+    async def retrieve(query):
+        return [{"text": "Check the DNS resolver."}]
+
+    async def review(payload):
+        request = httpx.Request("POST", "https://example.invalid", headers={"Authorization": "secret-header"})
+        response = httpx.Response(503, text="secret-body", request=request)
+        raise httpx.HTTPStatusError("secret-error", request=request, response=response)
+
+    result = asyncio.run(Agent(planner, EmptySession(), retrieve, review=review).run("DNS"))
+    assert result["status"] == "planner_unavailable"
+    assert result["trace"][-1]["error"] == "review_unavailable"
+    assert result["trace"][-1]["http_status"] == 503
+    assert "exception_type=HTTPStatusError http_status=503 duration_seconds=" in caplog.text
+    assert "secret-" not in caplog.text + json.dumps(result)
 
 
 def test_csp_empty_domain_returns_no_solution(tmp_path, monkeypatch):

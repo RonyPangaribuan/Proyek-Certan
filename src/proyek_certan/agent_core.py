@@ -3,6 +3,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 import json
+import logging
 import re
 from time import perf_counter
 
@@ -12,6 +13,20 @@ from typing import Literal
 
 REFUSAL = "Tidak dapat menjawab dengan bukti yang tersedia."
 RAG = "search_knowledge"
+logger = logging.getLogger(__name__)
+
+
+def _record_model_failure(event: dict, failure: str, error: Exception, started: float) -> None:
+    status = getattr(error, "code", None)
+    if not isinstance(status, int) or not 100 <= status <= 599:
+        status = getattr(getattr(error, "response", None), "status_code", None)
+    if not isinstance(status, int) or not 100 <= status <= 599:
+        status = None
+    duration = round(perf_counter() - started, 4)
+    event.update(error=failure, exception_type=type(error).__name__,
+                 http_status=status, failure_seconds=duration)
+    logger.warning("%s step=%d exception_type=%s http_status=%s duration_seconds=%.4f",
+                   failure, event["step"], event["exception_type"], status, duration)
 
 
 class MissingKnowledgeIndex(ValueError):
@@ -151,8 +166,9 @@ class Agent:
                 trace.append({"step": step, "error": "invalid_decision", "correction": "Return valid decision JSON"})
                 continue
             except Exception as error:
-                trace.append({"step": step, "error": "planner_unavailable",
-                              "http_status": getattr(error, "code", None)})
+                failure = {"step": step}
+                _record_model_failure(failure, "planner_unavailable", error, started)
+                trace.append(failure)
                 return "planner_unavailable", []
             event = {"step": step, "action": decision.action,
                      "decision_seconds": round(perf_counter() - started, 4)}
@@ -160,9 +176,14 @@ class Agent:
             if decision.action == "refuse":
                 return "refused", []
             if decision.action == "answer":
-                event["citations"] = decision.evidence
-                if decision.evidence and all(key in evidence for key in decision.evidence):
-                    selected = [evidence[key] for key in dict.fromkeys(decision.evidence)]
+                citations = decision.evidence
+                if "evidence" not in decision.model_fields_set:
+                    citations = list(dict.fromkeys(
+                        key for claim in decision.claims for key in claim.evidence
+                    ))
+                event["citations"] = citations
+                if 1 <= len(citations) <= 8 and all(key in evidence for key in citations):
+                    selected = [evidence[key] for key in dict.fromkeys(citations)]
                     cited = {item["citation"]: item for item in selected}
                     if (all(item["tool"] != RAG for item in selected)
                             and re.search(r"\b(?:dan|serta)\b", question, re.I)
@@ -191,12 +212,13 @@ class Agent:
                             review_payload["conversation"] = conversation
                         payload = json.dumps(review_payload)
                         calls[0] += 1
+                        review_started = perf_counter()
                         try:
                             verdict = Review.model_validate_json(await self.review(payload))
                         except ValidationError:
                             verdict = Review(supported=False)
-                        except Exception:
-                            event["error"] = "review_unavailable"
+                        except Exception as error:
+                            _record_model_failure(event, "review_unavailable", error, review_started)
                             return "planner_unavailable", []
                         if not verdict.supported:
                             event.update(error="insufficient_support",

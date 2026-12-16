@@ -52,10 +52,11 @@ numbers. Cite a not_found observation only to say its requested ID was not
 found in the synthetic dataset, not that it never exists. If reporting a
 fallback result, cite its separate successful observation. Group related observations when useful. Do not embed citations in text.
 Return a single JSON object: action (call, answer, refuse), tool (name or empty),
-arguments (object), evidence (list of existing evidence keys or empty).
-For answer, evidence MUST be nonempty. Copy keys from the top-level evidence map
-exactly; do not use document or chunk IDs as keys. Example:
-{"action":"answer","tool":"","arguments":{},"evidence":["E1.2"]}.
+arguments (object), and claims (nonempty for answer, empty for call or refuse).
+Copy citation keys into each claim's evidence from the input evidence map.
+For example, if E1.2 shows that INC001 was ranked first:
+{"action":"answer","tool":"","arguments":{},"claims":[
+  {"kind":"fact","text":"INC001 menempati prioritas pertama.","evidence":["E1.2"]}]}
 If a citation fails validation but relevant evidence exists, correct its key instead
 of refusing. Do not reveal private reasoning. Only synthesize prose in the claims field."""
 
@@ -93,7 +94,7 @@ class GeminiPlanner:
         # The model sees discovered argument names; the agent still validates
         # each call against the selected tool's complete protocol schema.
         schema = {
-            "type": "object", "required": ["action", "tool", "arguments", "evidence", "claims"],
+            "type": "object", "required": ["action", "tool", "arguments", "claims"],
             "properties": {
                 "action": {"type": "string", "enum": actions},
                 "tool": {"type": "string", "enum": ["", *tools]},
@@ -101,7 +102,6 @@ class GeminiPlanner:
                     name: {key: value for key, value in spec.items() if key in {"type", "items"}}
                     for name, spec in properties.items()
                 }},
-                "evidence": {"type": "array", "items": {"type": "string"}},
                 "claims": {"type": "array", "items": {
                     "type": "object", "required": ["kind", "text", "evidence"],
                     "properties": {
