@@ -86,6 +86,7 @@ STATUS_MESSAGES = {
     "timeout": "Agen melewati batas waktu. Coba lagi dengan pertanyaan yang lebih spesifik.",
     "mcp_connection_failed": "MCP tidak dapat terhubung. Periksa konfigurasi dan jalankan kembali aplikasi.",
     "planner_unavailable": "Gemini tidak dapat diakses. Periksa koneksi, kuota, dan konfigurasi API.",
+    "review_unavailable": "Layanan pemeriksaan sitasi sedang tidak tersedia. Coba lagi sebentar.",
     "iteration_limit": "Agen mencapai batas langkah sebelum menemukan bukti yang cukup.",
     "service_unavailable": "Layanan agen mengalami gangguan. Coba lagi.",
     "missing_key": "Atur GEMINI_API_KEY sebelum menjalankan aplikasi.",
@@ -244,20 +245,27 @@ async def reply(question, session):
     outcome = response["status"]
     evidence = response.get("evidence", [])
     sources = source_panel(evidence)
-    trace = activity_summary(response.get("trace", []), evidence)
+    events = response.get("trace", [])
+    trace = activity_summary(events, evidence)
     operations = operation_panel(evidence)
     if outcome == "mcp_connection_failed":
         status = "MCP gagal terhubung."
     elif outcome == "missing_key":
         status = "Konfigurasi Gemini belum tersedia."
+    elif outcome == "review_unavailable":
+        status = "Pemeriksaan sitasi gagal."
     elif outcome == "answered":
         status = f"MCP terhubung · selesai dalam {response['seconds']:.1f} dtk."
     else:
         status = "Tidak ada bukti yang cukup." if outcome == "refused" else "Permintaan gagal."
 
     answer = response.get("answer") or STATUS_MESSAGES.get(outcome, REFUSAL)
-    errors = {event.get("error") for event in response.get("trace", [])}
+    if (outcome == "review_unavailable" and events and events[-1].get("http_status") == 503
+            and any(event.get("tool") == RAG and event.get("observations")
+                    for event in events)):
+        answer = f"Dokumen ditemukan. {answer}"
     if outcome in {"refused", "iteration_limit"}:
+        errors = {event.get("error") for event in events}
         hints = {
             "index_missing": "Indeks ChromaDB belum tersedia. Jalankan penyiapan indeks di README.",
             "database_unavailable": "Data operasional tidak tersedia. Siapkan ulang data sintetis.",

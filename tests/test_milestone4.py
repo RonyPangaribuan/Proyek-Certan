@@ -371,7 +371,7 @@ def test_reviewer_service_failure_logs_http_response_metadata_only(caplog):
         raise httpx.HTTPStatusError("secret-error", request=request, response=response)
 
     result = asyncio.run(Agent(planner, EmptySession(), retrieve, review=review).run("DNS"))
-    assert result["status"] == "planner_unavailable"
+    assert result["status"] == "review_unavailable"
     assert result["trace"][-1]["error"] == "review_unavailable"
     assert result["trace"][-1]["http_status"] == 503
     assert "exception_type=HTTPStatusError http_status=503 duration_seconds=" in caplog.text

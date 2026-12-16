@@ -113,6 +113,40 @@ Log server: `planner_unavailable step=6 exception_type=ClientError http_status=4
 Tidak ada timeout atau kegagalan reviewer yang tercatat. Percobaan dihentikan
 karena respons HTTP 429, bukan karena batas waktu.
 
+## Regresi HTTP 503 pada reviewer
+
+**Tes terskrip (bukan Gemini live).** Transport HTTP uji menyuntikkan respons
+ke SDK Google Gen AI yang dipakai reviewer, tanpa mengganti mekanisme retry.
+Konfigurasi yang ada dipertahankan: dua percobaan total, timeout transport
+15 detik, jeda retry maksimal 2 detik, dan batas 180 detik untuk giliran agen.
+Tidak ada retry tambahan di aplikasi.
+
+| Respons reviewer | Hasil |
+| --- | --- |
+| 503 → 200 | Klaim dan panel sitasi tampil setelah reviewer menyetujui jawaban. |
+| 503 → 503 | Status `review_unavailable` dan pesan “Dokumen ditemukan. Layanan pemeriksaan sitasi sedang tidak tersedia. Coba lagi sebentar.” muncul. Jejak pencarian dan riwayat giliran sebelumnya tetap tersedia; klaim dan sitasi giliran gagal tidak diterbitkan. Pertanyaan berikutnya berhasil dalam sesi yang sama. |
+
+`uv run --locked pytest -q tests/test_milestone4.py tests/test_dashboard.py`:
+39 lulus.
+
+**Uji live dashboard (16 Desember 2026).** DNS mandiri berhasil: 20,41 dtk
+dari klik Kirim sampai status akhir di browser (15,8 dtk menurut agen).
+`search_knowledge` selesai dalam 0,93 dtk. Sitasi `E1.4` (`DOC02-0001`)
+dibuka; kutipan mendukung pemeriksaan konfigurasi IP dan konektivitas klien.
+Tautannya berhasil membuka [Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance).
+
+Sesi lengkap terpisah berhasil tanpa reset di antara giliran. Durasi browser
+diukur dari klik Kirim sampai status akhir; durasi agen berasal dari dashboard.
+
+| Giliran | Status dan bukti | Browser / agen |
+| --- | --- | --- |
+| UCS → CSP | Selesai; UCS `E1.1` (0,26 dtk), lalu CSP `E2.1` (0,07 dtk). Rekomendasi pertama: `INC011 → TECH004 → SLOT_3`. | 66,86 / 61,2 dtk |
+| Follow-up teknisi insiden pertama | Selesai; satu `invalid_arguments` dikoreksi, lalu `recommend_assignments` mengambil bukti baru `E2.1` (0,09 dtk). Jawaban merujuk `INC011 → TECH004 → SLOT_3`. | 23,88 / 19,9 dtk |
+| Diagnosis DNS Windows | Selesai; `search_knowledge` (0,43 dtk) menghasilkan sitasi `E1.1` dan `E1.6`. Panel sitasi `E1.1` (`DOC02-0001`) dibuka dan tautan cocok dengan Microsoft Learn. | 25,08 / 20,1 dtk |
+
+Tidak ada kegagalan reviewer yang muncul di dashboard pada kedua uji live.
+Pemulihan dari 503 dibuktikan oleh tes terskrip, bukan oleh hasil live ini.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.

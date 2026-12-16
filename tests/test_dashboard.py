@@ -193,6 +193,116 @@ def test_recover_after_missing_index_in_same_session(dashboard, monkeypatch):
     asyncio.run(exercise())
 
 
+@pytest.mark.parametrize("recovers", [True, False], ids=["retry-succeeds", "retry-exhausted"])
+def test_reviewer_503_sdk_retry_in_dashboard(dashboard, monkeypatch, recovers):
+    import json
+    from types import SimpleNamespace
+
+    import httpx
+    from google import genai
+    from proyek_certan.agent_core import Agent
+    from proyek_certan.gemini import GeminiPlanner
+
+    statuses = iter([503, 200 if recovers else 503, 200])
+    attempts, results, contexts = [], [], []
+    claim = "Periksa konfigurasi resolver DNS klien."
+    evidence = {"chunk_id": "DOC02-0001", "text": claim}
+    prior = {"question": "Pertanyaan awal", "answer": "Jawaban sebelumnya"}
+    history = [{"role": "user", "content": prior["question"]},
+               {"role": "assistant", "content": prior["answer"]}]
+
+    def review_response(request):
+        assert request.url.path.endswith(":generateContent")
+        status = next(statuses)
+        attempts.append(status)
+        if status == 503:
+            return httpx.Response(503, json={"error": {
+                "code": 503, "status": "UNAVAILABLE", "message": "Temporary outage",
+            }})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
+            {"text": '{"supported":true,"correction":""}'},
+        ]}}]})
+
+    create_client = genai.Client
+
+    def client(*, api_key, http_options):
+        # Replace only the HTTP transport: keep the production SDK retry policy.
+        http_options.async_client_args = {"transport": httpx.MockTransport(review_response)}
+        return create_client(api_key=api_key, http_options=http_options)
+
+    async def decide(payload):
+        if not json.loads(payload)["evidence"]:
+            return '{"action":"call","tool":"search_knowledge","arguments":{"query":"DNS"}}'
+        return json.dumps({"action": "answer", "claims": [
+            {"kind": "recommendation", "text": claim, "evidence": ["E1.1"]},
+        ]})
+
+    async def retrieve(query):
+        return [evidence]
+
+    async def list_tools():
+        return SimpleNamespace(tools=[])
+
+    async def run(question, **kwargs):
+        contexts.append(kwargs["conversation"])
+        planner = GeminiPlanner()
+        try:
+            agent = Agent(decide, SimpleNamespace(list_tools=list_tools), retrieve,
+                          review=planner.review)
+            result = await agent.run(question, **kwargs)
+            results.append(result)
+            return result
+        finally:
+            await planner.close()
+
+    reply = dashboard["reply"]
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(genai, "Client", client)
+    monkeypatch.setitem(reply.__globals__, "run", run)
+
+    async def exercise():
+        async for final in reply("Diagnosis DNS", (history, [prior])):
+            chat, _, _, sources, _, _, _ = final
+            publishes_answer = (isinstance(chat, list) and len(chat) == 4
+                                and chat[-1]["content"].startswith("Rekomendasi:"))
+            publishes_source = isinstance(sources, str) and "DOC02-0001" in sources
+            if publishes_answer or publishes_source:
+                assert recovers and attempts == [503, 200]
+
+        result = results[0]
+        assert final[0][:2] == history
+        assert result["trace"][0]["observations"][0]["chunk_id"] == "DOC02-0001"
+        assert "`search_knowledge` | `selesai`" in final[4]
+        if recovers:
+            assert attempts == [503, 200]
+            assert result["status"] == "answered"
+            assert final[0][-1]["content"] == f"Rekomendasi: {claim} [E1.1]"
+            assert "DOC02-0001" in final[3]
+            return
+
+        assert attempts == [503, 503]
+        assert result["status"] == "review_unavailable"
+        assert result["trace"][-1]["http_status"] == 503
+        assert not result["answer"] and not result["claims"] and not result["evidence"]
+        assert "validated_claims" not in result["trace"][-1]
+        assert "`review_unavailable`" in final[4]
+        assert final[0][-1]["content"] == (
+            "Dokumen ditemukan. Layanan pemeriksaan sitasi sedang tidak tersedia. Coba lagi sebentar."
+        )
+        assert final[-1] == "Pemeriksaan sitasi gagal."
+        assert final[3] == dashboard["source_panel"]([])
+        assert final[1][1] == [prior]
+
+        continued = [frame async for frame in reply("Periksa resolver", final[1])][-1]
+        assert attempts == [503, 503, 200]
+        assert results[-1]["status"] == "answered"
+        assert continued[0][:4] == final[0]
+        assert continued[1][1][-1]["question"] == "Periksa resolver"
+        assert contexts == [[prior], [prior]]
+
+    asyncio.run(exercise())
+
+
 def test_multi_claims_stream_only_after_validation(dashboard, monkeypatch):
     reply = dashboard["reply"]
     item = {"citation": "E1.1", "tool": "search_knowledge", "text": "DNS resolver", "chunk_id": "dns"}

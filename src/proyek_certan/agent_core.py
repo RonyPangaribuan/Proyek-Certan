@@ -219,7 +219,7 @@ class Agent:
                             verdict = Review(supported=False)
                         except Exception as error:
                             _record_model_failure(event, "review_unavailable", error, review_started)
-                            return "planner_unavailable", []
+                            return "review_unavailable", []
                         if not verdict.supported:
                             event.update(error="insufficient_support",
                                          correction="Remove mismatched citations, find missing support, or refuse")
