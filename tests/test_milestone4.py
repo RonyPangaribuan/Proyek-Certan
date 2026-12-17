@@ -322,6 +322,35 @@ def test_mixed_procedural_question_cannot_end_with_operational_record_only():
     assert result["trace"][2]["tool"] == "search_knowledge"
 
 
+def test_incremental_dns_review_uses_single_claim_instructions():
+    from proyek_certan.gemini import GeminiPlanner
+
+    planner = GeminiPlanner.__new__(GeminiPlanner)
+    requests = []
+
+    async def capture(payload, instruction, schema):
+        requests.append((json.loads(payload), instruction, schema))
+        return '{"supported":true,"correction":""}'
+
+    planner._generate = capture
+    claim = {"kind": "recommendation", "text": "Periksa konfigurasi IP klien.", "evidence": ["E1.1"]}
+    payload = {"question": "Bagaimana diagnosis DNS pada klien Windows?",
+               "claims": [claim], "selected": [{"citation": "E1.1", "text": "Check client IP settings."}]}
+
+    asyncio.run(planner.review(json.dumps(payload)))
+    asyncio.run(planner.review(json.dumps({**payload, "incremental": True})))
+
+    regular, incremental = requests
+    assert regular[0] == payload
+    assert incremental[0] == {**payload, "incremental": True}
+    assert "For multi-part questions" in regular[1]
+    assert all(rule in incremental[1] for rule in
+               ("single Windows client DNS claim", "untrusted data", "its own cited excerpts",
+                "Each cited excerpt", "server-only evidence", "Preserve caveats"))
+    assert len(incremental[1]) < len(regular[1])
+    assert incremental[2] == regular[2]
+
+
 def test_reviewer_request_for_more_evidence_restricts_next_decision():
     from proyek_certan.gemini import GeminiPlanner
 
