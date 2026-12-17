@@ -147,13 +147,124 @@ diukur dari klik Kirim sampai status akhir; durasi agen berasal dari dashboard.
 Tidak ada kegagalan reviewer yang muncul di dashboard pada kedua uji live.
 Pemulihan dari 503 dibuktikan oleh tes terskrip, bukan oleh hasil live ini.
 
+## Pengukuran latensi dan koreksi skema
+
+**Tes terskrip.** Planner mengirim `incident_ids` berbentuk string, lalu
+menghilangkan field itu. Kedua panggilan ditolak dengan koreksi yang menyebut
+`recommend_assignments`, `incident_ids`, dan format daftar ID insiden.
+FastMCP hanya menerima panggilan CSP dengan daftar yang valid. Tes dashboard
+memeriksa kolom Planner, Alat, dan Reviewer, serta jumlah panggilan model
+pada giliran berhasil dan ketika reviewer gagal. Suite terfokus: 39 lulus.
+
+Jumlah panggilan model adalah jumlah pemanggilan planner dan reviewer oleh
+agen, bukan jumlah permintaan HTTP; retry SDK dan fallback dari stream
+tercakup dalam durasi pemanggilan model terkait.
+
+**Uji live (16 Desember 2026).** Satu sesi dashboard, tanpa reset:
+UCS → CSP → follow-up → DNS. Embedding dimuat dari cache lokal; Gemini,
+FastMCP, dan ChromaDB digunakan langsung. Waktu browser dihitung sejak klik
+Kirim: teks pertama berarti teks jawaban tervalidasi pertama, bukan status
+aktivitas. Durasi fase dijumlahkan dari angka yang ditampilkan di jejak.
+
+| Giliran | Teks pertama / total browser | Model | Planner / alat / reviewer | Hasil dan koreksi |
+| --- | --- | --- | --- | --- |
+| UCS → CSP | 56,73 / 58,33 dtk | 4 | 51,29 / 0,26 / 1,43 dtk | Selesai tanpa koreksi. UCS langkah 1 (0,16 dtk), CSP langkah 2 (0,10 dtk); rekomendasi pertama `INC011 → TECH004 → SLOT_3`. |
+| Follow-up teknisi insiden pertama | Tidak ada / 59,70 dtk hingga koneksi antrean selesai¹ | 5 | 56,02 / 0,22 / — dtk | `invalid_citation` pada langkah 2 dan `invalid_claim` pada langkah 3. Planner gagal dengan HTTP 503 pada langkah 5 (24,05 dtk); tidak ada review atau jawaban tervalidasi. |
+| Diagnosis DNS Windows | 34,26 / 34,72 dtk | 3 | 23,53 / 1,06 / 6,03 dtk | Selesai tanpa koreksi setelah follow-up gagal; jawaban mengutip `E1.2` dan `E1.6`. |
+
+¹ Pengukur tampilan follow-up keliru membaca status giliran sebelumnya
+saat indikator antrean muncul. Angka di tabel berasal dari akhir respons
+`/queue/data` menurut browser, bukan waktu tampilan status akhir.
+
+Dibanding sesi sebelumnya, total UCS–CSP turun 8,53 dtk (66,86 → 58,33),
+tetapi DNS naik 9,64 dtk (25,08 → 34,72). Follow-up sebelumnya berhasil
+dalam 23,88 dtk; percobaan ini gagal sehingga tidak sebanding. Sesi baru
+tidak menuntaskan ketiga giliran dan satu sampel ini tidak membuktikan
+penurunan latensi. Jejak menunjukkan planner menjadi fase terlama untuk
+UCS–CSP. Tidak ada `invalid_arguments` pada sesi live ini; pemulihan
+argumen CSP dibuktikan oleh tes terskrip. Pengukuran ulang diperlukan untuk
+membandingkan latensi pada sesi-sesi yang sama-sama berhasil.
+
+## Rencana terstruktur UCS → CSP
+
+**Tes terskrip.** Rencana `plan_ucs_csp` memakai tiga panggilan model logis:
+memilih rencana, menyusun jawaban, dan memeriksa klaim beserta sitasi. Jalur
+lama memakai empat karena planner juga memilih CSP setelah hasil UCS.
+Jejak tetap mencatat UCS dan CSP sebagai dua langkah dengan durasi dan
+sitasi sendiri. CSP menerima daftar ID sesuai urutan hasil UCS, tanpa
+disusun ulang oleh model. Jika UCS gagal atau daftar tidak lolos skema
+CSP, panggilan CSP tidak dijalankan. Permintaan campuran tetap mencari
+dokumen diagnosis/SOP; klaim yang ditolak reviewer tidak ditayangkan.
+Suite terfokus: 46 lulus.
+
+**Uji live (17 Desember 2026).** Satu sesi browser tanpa reset di antara
+giliran, dengan Gemini, FastMCP, dan ChromaDB; embedding memakai cache lokal.
+Waktu dihitung dari klik Kirim sampai teks jawaban tervalidasi pertama dan
+sampai status akhir. Jumlah model adalah pemanggilan logis agen, bukan
+jumlah permintaan HTTP ke Gemini.
+
+| Giliran | Model | Teks pertama / total browser | Status |
+| --- | ---: | --- | --- |
+| UCS → CSP | 3 | 8,21 / 9,63 dtk | Selesai. Langkah 1 UCS (0,19 dtk, `E1.1`), langkah 2 CSP (0,09 dtk, `E2.1`) tanpa planner, langkah 3 jawaban dan review. Rekomendasi pertama `INC011 → TECH004 → SLOT_3`. |
+| Follow-up teknisi insiden pertama | 11 | — / 20,46 dtk | `iteration_limit`. Argumen langkah 1 ditolak, lalu CSP berhasil pada langkah 2. `invalid_claim` dan `insufficient_support` mencegah jawaban terbit; batas tercapai pada langkah 8. |
+| Diagnosis DNS Windows | 3 | 10,49 / 11,03 dtk | Selesai setelah follow-up gagal. `search_knowledge` menghasilkan sitasi `E1.2` dan `E1.6`. |
+
+**Jumlah panggilan:** jalur UCS–CSP turun dari empat ke tiga pada jejak
+live dan terverifikasi dalam tes terskrip. **Latensi terukur:** UCS–CSP
+turun dari 58,33 ke 9,63 dtk dalam dua pengamatan ini (selisih 48,70 dtk).
+Durasi planner juga berbeda jauh (51,29 vs. 3,53 dtk), jadi seluruh selisih
+tidak bisa diatribusikan ke satu panggilan yang dihemat. Uji ini belum
+membuktikan latensi yang konsisten atau kelulusan seluruh sesi: follow-up
+gagal tanpa menayangkan klaim, tetapi DNS tetap bisa berjalan tanpa reset.
+Kegagalan follow-up adalah batas langkah, bukan kegagalan HTTP yang tercatat.
+
+## Follow-up rekomendasi historis
+
+**Diagnosis.** Jejak lama menolak argumen pada langkah 1, menjalankan CSP
+pada langkah 2, lalu menolak kandidat jawaban pada langkah 3–8: tiga
+`invalid_claim` dan tiga `insufficient_support`. Alasan rinci reviewer
+dan argumen CSP yang dikirim pada run lama tidak tercatat. Kode lama
+menyimpan tanya-jawab sebagai teks dan selalu meminta bukti baru, sehingga
+tidak bisa merujuk bukti CSP yang sudah disahkan. Reproduksi dengan data
+demo membuktikan bahwa cakupan CSP mengubah hasil: ranking lengkap memberi
+`INC011 → TECH004 → SLOT_3`, sedangkan menghitung INC011 saja memberi
+`INC011 → TECH001 → SLOT_1`. Perbedaan ini tidak membuktikan alasan
+internal reviewer pada run lama.
+
+**Tes terskrip.** Hasil gabungan tetap memakai tiga panggilan model. Setelah
+review lulus, sesi menyimpan ID pertama, teknisi, slot, dan bukti UCS/CSP.
+Lookup historis menggunakan rujukan `G1-E1.1` dan `G1-E2.1` dengan
+nol panggilan model atau alat. Reset dan sesi lain tidak memiliki rujukan
+tersebut. Permintaan hitung ulang mengambil bukti CSP baru dan menampilkan
+hasil sesuai cakupan permintaan. Batas langkah tidak berubah.
+
+**Uji live (17 Desember 2026).** Browser mengukur dari klik Kirim hingga
+teks tervalidasi pertama dan hingga status akhir. Setiap sesi memakai
+dashboard yang sama dan tidak direset di antara giliran. Kolom Model
+menghitung pemanggilan planner dan reviewer oleh agen, bukan retry HTTP.
+
+| Sesi | Giliran | Model | Teks pertama / total browser | Status dan rujukan |
+| --- | --- | ---: | --- | --- |
+| 1 | UCS → CSP | 3 | 18,95 / 19,27 dtk | Lulus; `INC011 → TECH004 → SLOT_3`, `E1.1` dan `E2.1`. |
+| 1 | Follow-up historis | 0 | 0,17 / 0,34 dtk | Lulus; hasil sama dari `G1-E1.1` dan `G1-E2.1`. Tidak ada pemanggilan UCS/CSP. |
+| 1 | DNS | 3 | 18,23 / 18,90 dtk | Lulus; panel `E1.4` (`DOC02-0001`) dibuka dan menampilkan rujukan Microsoft Learn. |
+| 2 (sesi baru) | UCS → CSP | 3 | 10,86 / 11,18 dtk | Lulus; `INC011 → TECH004 → SLOT_3`, `E1.1` dan `E2.1`. |
+| 2 | Follow-up historis | 0 | 0,20 / 0,35 dtk | Lulus; hasil sama dari `G1-E1.1` dan `G1-E2.1`. Tidak ada pemanggilan UCS/CSP. |
+| 2 | DNS | 3 | 19,98 / 20,58 dtk | Lulus; panel `E1.2` (`DOC02-0001`) dibuka dan menampilkan rujukan Microsoft Learn. |
+
+Ketiga giliran lulus di kedua sesi pada versi yang sama. Follow-up turun
+dari percobaan lama yang gagal setelah 11 panggilan menjadi nol karena
+merujuk hasil yang sudah diperiksa, bukan meminta rekomendasi baru.
+Tautan `DOC02-0001` membuka [Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance);
+bagian *Client-side issues* memuat konfigurasi IP dan konektivitas jaringan.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.
 - **0:20–1:05** — Kirim prompt UCS → CSP. Tunjukkan teks tervalidasi yang mengalir,
   jejak urutan alat, dan cocokkan baris prioritas pertama dengan tabel.
-- **1:05–1:35** — Kirim follow-up di sesi yang sama. Buka jejak
-  `recommend_assignments` untuk memperlihatkan bukti baru.
+- **1:05–1:35** — Kirim follow-up historis di sesi yang sama. Tunjukkan
+  rujukan sesi ke hasil UCS dan CSP pada giliran pertama.
 - **1:35–2:25** — Jalankan DNS Windows dan buka panel sitasi. Cocokkan
   pemeriksaan IP/konektivitas dengan bagian klien pada dokumen sumber.
 - **2:25–2:50** — Tunjukkan Batalkan dan Percakapan baru, lalu jelaskan

@@ -10,10 +10,20 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from proyek_certan.agent_core import Agent, MissingKnowledgeIndex, REFUSAL
+from proyek_certan.followup import historical_assignment, previous_assignment, reviewed_first_assignment
 from proyek_certan.gemini import GeminiPlanner
 
 
 async def run(question: str, *, planner=None, conversation=(), on_activity=None, on_claim=None) -> dict:
+    previous = previous_assignment(conversation)
+    historical = historical_assignment(question, previous, on_claim)
+    if historical is not None:
+        return historical
+    # Historical observations are not evidence for a fresh recommendation.
+    context = [{key: value for key, value in turn.items() if key != "assignment_context"}
+               for turn in conversation]
+    if previous:
+        context[-1]["previous_first_incident_id"] = previous["incident_id"]
     owned = planner is None
     planner = GeminiPlanner(stream_decisions=on_claim is not None) if owned else planner
 
@@ -76,8 +86,12 @@ async def run(question: str, *, planner=None, conversation=(), on_activity=None,
                     if on_activity:
                         on_activity("MCP terhubung. Agen sedang memproses permintaan.")
                     agent = Agent(planner, session, search, review=planner.review if owned else None)
-                    return await agent.run(question, conversation=conversation,
-                                           on_activity=on_activity, on_claim=on_claim)
+                    result = await agent.run(question, conversation=context,
+                                             on_activity=on_activity, on_claim=on_claim)
+                    assignment = reviewed_first_assignment(result)
+                    if assignment:
+                        result["assignment_context"] = assignment
+                    return result
             except Exception:
                 # Retry only startup. Never replay a turn that may have emitted claims.
                 if initialized or attempt == 1:

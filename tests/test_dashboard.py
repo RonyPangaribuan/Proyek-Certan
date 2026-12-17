@@ -278,6 +278,11 @@ def test_reviewer_503_sdk_retry_in_dashboard(dashboard, monkeypatch, recovers):
             assert result["status"] == "answered"
             assert final[0][-1]["content"] == f"Rekomendasi: {claim} [E1.1]"
             assert "DOC02-0001" in final[3]
+            assert "Panggilan model (planner + reviewer): **3**" in final[4]
+            assert "| Planner | Alat | Reviewer |" in final[4]
+            search, answer = result["trace"]
+            assert f"| {search['decision_seconds']:.2f} dtk | {search['tool_seconds']:.2f} dtk | — |" in final[4]
+            assert f"| {answer['decision_seconds']:.2f} dtk | — | {answer['review_seconds']:.2f} dtk |" in final[4]
             return
 
         assert attempts == [503, 503]
@@ -286,6 +291,7 @@ def test_reviewer_503_sdk_retry_in_dashboard(dashboard, monkeypatch, recovers):
         assert not result["answer"] and not result["claims"] and not result["evidence"]
         assert "validated_claims" not in result["trace"][-1]
         assert "`review_unavailable`" in final[4]
+        assert "Panggilan model (planner + reviewer): **3**" in final[4]
         assert final[0][-1]["content"] == (
             "Dokumen ditemukan. Layanan pemeriksaan sitasi sedang tidak tersedia. Coba lagi sebentar."
         )
@@ -299,6 +305,89 @@ def test_reviewer_503_sdk_retry_in_dashboard(dashboard, monkeypatch, recovers):
         assert continued[0][:4] == final[0]
         assert continued[1][1][-1]["question"] == "Periksa resolver"
         assert contexts == [[prior], [prior]]
+
+    asyncio.run(exercise())
+
+
+def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, monkeypatch, tmp_path):
+    import json
+
+    from proyek_certan import agent_cli
+    from proyek_certan.mcp_server import seed
+
+    db = tmp_path / "operations.sqlite3"
+    seed(db)
+    monkeypatch.setenv("CERTAN_OPERATIONS_DB", str(db))
+    calls = []
+
+    class Planner:
+        requires_claims = True
+
+        def __init__(self, **kwargs):
+            pass
+
+        async def __call__(self, payload):
+            turn = json.loads(payload)
+            calls.append(turn)
+            evidence = turn["evidence"]
+            refresh = turn["question"].startswith("Hitung ulang")
+            if not evidence:
+                if refresh:
+                    reference = turn["conversation"][-1]
+                    assert "assignment_context" not in reference
+                    assert reference["previous_first_incident_id"] == "INC011"
+                    return json.dumps({"action": "call", "tool": "recommend_assignments",
+                                       "arguments": {"incident_ids": ["INC011"]}})
+                return '{"action":"plan_ucs_csp"}'
+
+            source = next(item for item in evidence.values() if item["tool"] == "recommend_assignments")
+            row = next(row for row in source["data"]["assignments"] if row["incident_id"] == "INC011")
+            claims = [{"kind": "recommendation", "evidence": [source["citation"]],
+                       "text": f"Rekomendasi INC011 adalah {row['technician_id']} pada {row['slot']}."}]
+            if not refresh:
+                claims.insert(0, {"kind": "fact", "text": "INC011 menjadi prioritas pertama.",
+                                  "evidence": ["E1.1"]})
+            return json.dumps({"action": "answer", "claims": claims})
+
+        async def review(self, payload):
+            return '{"supported":true}'
+
+        async def close(self):
+            pass
+
+    monkeypatch.setattr(agent_cli, "GeminiPlanner", Planner)
+    reply = dashboard["reply"]
+    followup = "Siapa teknisi yang direkomendasikan untuk insiden pertama yang tadi diprioritaskan?"
+
+    async def submit(question, state):
+        return [frame async for frame in reply(question, state)][-1]
+
+    async def exercise():
+        initial = await submit("Prioritaskan dengan UCS lalu rekomendasikan dengan CSP.", ([], []))
+        context = initial[1][1][-1]["assignment_context"]
+        assert (context["incident_id"], context["technician_id"], context["slot"]) == (
+            "INC011", "TECH004", "SLOT_3")
+        assert "**3**" in initial[4]
+
+        history = await submit(followup, initial[1])
+        assert len(calls) == 2
+        assert "INC011) adalah TECH004 pada SLOT_3. [G1-E1.1, G1-E2.1]" in history[0][-1]["content"]
+        assert "`rujukan sesi`" in history[4] and "**0**" in history[4]
+        assert "[G1-E2.1] recommend_assignments" in history[5]
+
+        refreshed = await submit("Hitung ulang rekomendasi terbaru untuk insiden pertama tadi.", history[1])
+        assert len(calls) == 4
+        assert "`recommend_assignments` | `selesai` | E1.1" in refreshed[4]
+        assert "INC011 adalah TECH001 pada SLOT_1. [E1.1]" in refreshed[0][-1]["content"]
+        assert "[G1-" not in refreshed[0][-1]["content"]
+        assert calls[-1]["evidence"]["E1.1"]["data"]["assignments"]
+
+        for empty in (dashboard["clear"]()[1], ([], [])):
+            reset = await submit(followup, empty)
+            assert reset[1][1] == []
+            assert "Belum ada rekomendasi" in reset[0][-1]["content"]
+            assert "G1-E2.1" not in reset[5]
+        assert len(calls) == 4
 
     asyncio.run(exercise())
 

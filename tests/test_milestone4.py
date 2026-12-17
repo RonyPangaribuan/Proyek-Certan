@@ -12,7 +12,7 @@ from proyek_certan.mcp_server import seed
 
 
 @pytest.mark.parametrize("with_db", [True, False])
-def test_mcp_stdio(tmp_path, with_db):
+def test_mcp_stdio(tmp_path, with_db, monkeypatch):
     db = tmp_path / "ops.sqlite3"
     if with_db:
         seed(db)
@@ -40,18 +40,44 @@ def test_mcp_stdio(tmp_path, with_db):
                 "requested": {"incident_id": "INC999"}, "status": "not_found",
             }
 
+            tool_calls = []
+            call_tool = session.call_tool
+
+            async def record_call(name, arguments):
+                tool_calls.append((name, arguments))
+                return await call_tool(name, arguments)
+
+            monkeypatch.setattr(session, "call_tool", record_call)
+
             async def planner(payload):
-                step = len(json.loads(payload)["trace"])
+                turn = json.loads(payload)
+                step = len(turn["trace"])
                 if step == 0:
                     return '{"action":"call","tool":"prioritize_incidents"}'
                 if step == 1:
-                    ranked = json.loads(payload)["evidence"]["E1.1"]["data"]["incident_ids"]
+                    return '{"action":"call","tool":"recommend_assignments","arguments":{"incident_ids":"private-value"}}'
+                if step == 2:
+                    correction = turn["trace"][-1]["correction"]
+                    assert "recommend_assignments: incident_ids expected: an array of incident ID strings" in correction
+                    assert "private-value" not in payload
+                    return '{"action":"call","tool":"recommend_assignments","arguments":{}}'
+                if step == 3:
+                    correction = turn["trace"][-1]["correction"]
+                    assert "missing required field incident_ids (expected an array of incident ID strings" in correction
+                    ranked = turn["evidence"]["E1.1"]["data"]["incident_ids"]
                     return json.dumps(dict(action="call", tool="recommend_assignments",
                                            arguments={"incident_ids": ranked}))
-                return '{"action":"answer","evidence":["E1.1","E2.1"]}'
+                return '{"action":"answer","evidence":["E1.1","E4.1"]}'
 
             output = await Agent(planner, session, None).run("Rank and assign incidents")
             assert output["status"] == "answered"
+            assert [event.get("error") for event in output["trace"]] == [
+                None, "invalid_arguments", "invalid_arguments", None, None,
+            ]
+            assert tool_calls == [
+                ("prioritize_incidents", {}),
+                ("recommend_assignments", {"incident_ids": output["evidence"][0]["data"]["incident_ids"]}),
+            ]
             assert output["evidence"][1]["data"]["status"] in {"solved", "no-solution"}
 
     asyncio.run(exercise())
@@ -61,6 +87,127 @@ class EmptySession:
     async def list_tools(self):
         from types import SimpleNamespace
         return SimpleNamespace(tools=[])
+
+
+class AssignmentSession:
+    def __init__(self, ranking, *, csp_available=True):
+        self.ranking = ranking
+        self.csp_available = csp_available
+        self.calls = []
+
+    async def list_tools(self):
+        from types import SimpleNamespace
+        from proyek_certan.mcp_server import mcp
+
+        tools = await mcp.list_tools()
+        return SimpleNamespace(tools=[tool for tool in tools
+                                      if self.csp_available or tool.name != "recommend_assignments"])
+
+    async def call_tool(self, name, arguments):
+        from types import SimpleNamespace
+
+        self.calls.append((name, arguments))
+        if name == "prioritize_incidents":
+            return SimpleNamespace(isError=False, structuredContent=self.ranking)
+        return SimpleNamespace(isError=False, structuredContent={"ok": True, "data": {
+            "assignments": [{"incident_id": "INC011", "technician_id": "TECH004", "slot": "SLOT_3"}],
+        }})
+
+
+@pytest.mark.parametrize("mixed", [False, True], ids=["ucs-csp", "with-diagnosis"])
+def test_assignment_plan_uses_ranked_ids_and_review(mixed):
+    from proyek_certan.gemini import GeminiPlanner
+
+    ids = ["INC011", "INC006", "INC001"]
+    session = AssignmentSession({"ok": True, "data": {"incident_ids": ids}})
+    published, searches, reviews = [], [], []
+    planner = GeminiPlanner.__new__(GeminiPlanner)
+    claims = [
+        {"kind": "fact", "text": "INC011 menjadi prioritas pertama.", "evidence": ["E1.1"]},
+        {"kind": "recommendation", "text": "Untuk INC011, rekomendasinya TECH004 pada SLOT_3.",
+         "evidence": ["E2.1"]},
+    ]
+
+    async def generate(payload, instruction, schema):
+        turn = json.loads(payload)
+        if "selected" in turn:
+            assert not published
+            reviews.append(turn["selected"])
+            return json.dumps({"supported": not mixed or len(reviews) == 2})
+
+        actions = schema["properties"]["action"]["enum"]
+        if not turn["trace"]:
+            assert "plan_ucs_csp" in actions
+            return '{"action":"plan_ucs_csp","tool":"","arguments":{},"claims":[]}'
+        assert "plan_ucs_csp" not in actions
+        if turn["trace"][-1].get("error") == "missing_knowledge_evidence":
+            return '{"action":"call","tool":"search_knowledge","arguments":{"query":"Windows DNS"}}'
+        candidate = claims
+        if "E4.1" in turn["evidence"]:
+            candidate = [*claims, {"kind": "recommendation", "text": "Periksa konektivitas jaringan.",
+                                   "evidence": ["E4.1"]}]
+        return json.dumps({"action": "answer", "claims": candidate})
+
+    async def retrieve(query):
+        searches.append(query)
+        return [{"text": "Periksa konektivitas jaringan."}]
+
+    planner._generate = generate
+    question = "Prioritaskan insiden dengan UCS, lalu rekomendasikan teknisi dan slot dengan CSP."
+    if mixed:
+        question += " Sertakan juga SOP diagnosis DNS Windows."
+    result = asyncio.run(Agent(planner, session, retrieve, review=planner.review).run(
+        question, on_claim=lambda line, evidence: published.append(line)))
+
+    assert result["status"] == "answered"
+    assert session.calls == [("prioritize_incidents", {}), ("recommend_assignments", {"incident_ids": ids})]
+    assert [item["citation"] for item in result["evidence"]] == (
+        ["E1.1", "E2.1", "E4.1"] if mixed else ["E1.1", "E2.1"])
+    assert len(published) == (3 if mixed else 2)
+    ucs, csp = result["trace"][:2]
+    assert (ucs["step"], csp["step"]) == (1, 2)
+    assert ucs["tool_seconds"] >= 0 and csp["tool_seconds"] >= 0
+    assert "decision_seconds" not in csp
+    if mixed:
+        assert searches == ["Windows DNS"]
+        assert result["trace"][2]["error"] == "missing_knowledge_evidence"
+        assert result["trace"][4]["error"] == "insufficient_support"
+        assert "validated_claims" not in result["trace"][4]
+    else:
+        assert not searches
+        assert result["model_calls"] == 3
+
+
+@pytest.mark.parametrize(("ranking", "expected_error"), [
+    ({"ok": False, "error": "database_unavailable"}, "database_unavailable"),
+    ({"ok": True, "data": {"incident_ids": ["bad"]}}, "invalid_arguments"),
+    ({"ok": True, "data": {"incident_ids": ["INC011", "INC011"]}}, "invalid_arguments"),
+    ({"ok": True, "data": {}}, "invalid_arguments"),
+])
+def test_assignment_plan_does_not_call_csp_after_bad_ucs_result(ranking, expected_error):
+    session = AssignmentSession(ranking)
+
+    async def planner(payload):
+        return '{"action":"plan_ucs_csp"}'
+
+    result = asyncio.run(Agent(planner, session, None).run("Prioritaskan UCS lalu rekomendasikan CSP"))
+    assert session.calls == [("prioritize_incidents", {})]
+    assert result["status"] == "refused"
+    assert result["trace"][-1]["error"] == expected_error
+    assert not result["claims"] and not result["evidence"]
+
+
+def test_assignment_plan_is_not_offered_or_run_without_both_tools():
+    session = AssignmentSession(None, csp_available=False)
+
+    async def planner(payload):
+        turn = json.loads(payload)
+        assert turn["plans"] == []
+        return '{"action":"plan_ucs_csp"}'
+
+    result = asyncio.run(Agent(planner, session, None, max_steps=3).run("Jalankan UCS lalu CSP"))
+    assert session.calls == []
+    assert [event["error"] for event in result["trace"]] == ["invalid_plan"] * 3
 
 
 @pytest.mark.parametrize("include_top_level_evidence", [True, False])
@@ -345,6 +492,7 @@ def test_planner_service_failure_has_safe_status(http_code, caplog):
     assert response["trace"][0]["http_status"] == http_code
     assert response["trace"][0]["exception_type"] == "ProviderError"
     assert response["trace"][0]["failure_seconds"] >= 0
+    assert response["trace"][0]["decision_seconds"] >= 0
     assert f"exception_type=ProviderError http_status={http_code} duration_seconds=" in caplog.text
     assert "sensitive provider" not in caplog.text
     assert "private prompt" not in caplog.text
@@ -374,6 +522,7 @@ def test_reviewer_service_failure_logs_http_response_metadata_only(caplog):
     assert result["status"] == "review_unavailable"
     assert result["trace"][-1]["error"] == "review_unavailable"
     assert result["trace"][-1]["http_status"] == 503
+    assert result["trace"][-1]["review_seconds"] >= 0
     assert "exception_type=HTTPStatusError http_status=503 duration_seconds=" in caplog.text
     assert "secret-" not in caplog.text + json.dumps(result)
 

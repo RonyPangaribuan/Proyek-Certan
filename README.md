@@ -157,10 +157,10 @@ Pada layar sempit, bagian-bagian itu tersusun vertikal.
   di **Jejak aktivitas agen**. Tidak ada penugasan yang disimpan.
   Validasi klaim menolak penyebutan rekomendasi CSP sebagai penugasan yang
   sudah dilakukan; operator tetap memutuskan tindakan akhir.
-- Lanjutkan dengan pertanyaan yang merujuk insiden dari jawaban sebelumnya.
-  Agen menggunakan konteks empat giliran berhasil dan mengambil bukti untuk
-  pertanyaan saat ini. Coba “Siapa teknisi untuk insiden yang tadi
-  diprioritaskan?” dan periksa adanya panggilan alat baru. **Batalkan**
+- Coba “Siapa teknisi yang direkomendasikan untuk insiden pertama yang tadi
+  diprioritaskan?” untuk merujuk hasil UCS dan CSP yang sudah tervalidasi
+  di sesi itu tanpa mengulang alat. Permintaan hitung ulang mengambil bukti
+  baru sesuai cakupannya. **Batalkan**
   menghentikan giliran aktif tanpa menghapus riwayat selesai; **Percakapan
   baru** juga mengosongkan konteks. Pekerjaan indeks yang sudah berjalan di
   thread dapat selesai di latar belakang, tetapi hasilnya tidak dipakai.

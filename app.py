@@ -11,6 +11,7 @@ import gradio as gr
 
 from proyek_certan.agent_cli import run
 from proyek_certan.agent_core import RAG, REFUSAL
+from proyek_certan.followup import previous_assignment
 
 
 EMPTY_SOURCES = "<p>Rujukan akan muncul setelah agen menyelesaikan giliran.</p>"
@@ -149,8 +150,9 @@ def operation_panel(items):
     return "".join(cards) or "<p>Tidak ada bukti operasional yang dirujuk.</p>"
 
 
-def activity_summary(events, evidence):
+def activity_summary(events, evidence, *, model_calls=None):
     cited = {item["citation"] for item in evidence}
+    summary = [f"Panggilan model (planner + reviewer): **{model_calls}**", ""] if model_calls is not None else []
     rows = []
     for event in events:
         step = event["step"]
@@ -160,14 +162,15 @@ def activity_summary(events, evidence):
         citations = ", ".join(
             item["citation"] for item in observations if item["citation"] in cited
         )
-        duration = event.get("tool_seconds", event.get("decision_seconds"))
-        elapsed = f"{duration:.2f} dtk" if duration is not None else "—"
+        durations = [event.get(key) for key in ("decision_seconds", "tool_seconds", "review_seconds")]
+        elapsed = " | ".join(f"{duration:.2f} dtk" if duration is not None else "—" for duration in durations)
         rows.append(f"| {step} | `{target}` | `{result}` | {citations or '—'} | {elapsed} |")
     if not rows:
-        return "Tidak ada aktivitas agen yang tercatat."
+        return "\n".join([*summary, "Tidak ada aktivitas agen yang tercatat."])
     return "\n".join([
-        "| Langkah | Aksi | Status | Bukti dirujuk | Durasi |",
-        "| --- | --- | --- | --- | --- |",
+        *summary,
+        "| Langkah | Aksi | Status | Bukti dirujuk | Planner | Alat | Reviewer |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
         *rows,
     ])
 
@@ -188,7 +191,7 @@ async def reply(question, session):
         return
 
     turn = [*messages, {"role": "user", "content": question}]
-    status = "Menghubungkan ke MCP…"
+    status = "Menyiapkan giliran…"
     yield turn, gr.skip(), "", EMPTY_SOURCES, EMPTY_TRACE, "", status
 
     updates = asyncio.Queue()
@@ -246,7 +249,7 @@ async def reply(question, session):
     evidence = response.get("evidence", [])
     sources = source_panel(evidence)
     events = response.get("trace", [])
-    trace = activity_summary(events, evidence)
+    trace = activity_summary(events, evidence, model_calls=response.get("model_calls"))
     operations = operation_panel(evidence)
     if outcome == "mcp_connection_failed":
         status = "MCP gagal terhubung."
@@ -255,7 +258,8 @@ async def reply(question, session):
     elif outcome == "review_unavailable":
         status = "Pemeriksaan sitasi gagal."
     elif outcome == "answered":
-        status = f"MCP terhubung · selesai dalam {response['seconds']:.1f} dtk."
+        origin = "Rujukan sesi" if response.get("historical") else "MCP terhubung"
+        status = f"{origin} · selesai dalam {response['seconds']:.1f} dtk."
     else:
         status = "Tidak ada bukti yang cukup." if outcome == "refused" else "Permintaan gagal."
 
@@ -278,10 +282,14 @@ async def reply(question, session):
         if details:
             status = "Pengambilan bukti terganggu."
     if outcome == "answered" and response.get("answer"):
-        conversation = [
-            *conversation,
-            {"question": question, "answer": answer[:3000]},
-        ][-CONTEXT_TURNS:]
+        record = {"question": question, "answer": answer[:3000]}
+        assignment = response.get("assignment_context")
+        if assignment:
+            number = sum(message["role"] == "user" for message in turn)
+            record["assignment_context"] = {**assignment, "turn": number}
+        elif previous := previous_assignment(conversation):
+            record["assignment_context"] = previous
+        conversation = [*conversation, record][-CONTEXT_TURNS:]
 
     updated = [*turn, {"role": "assistant", "content": answer}]
     yield updated, (updated, conversation), gr.skip(), sources, trace, operations, status

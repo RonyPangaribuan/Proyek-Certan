@@ -13,6 +13,9 @@ from typing import Literal
 
 REFUSAL = "Tidak dapat menjawab dengan bukti yang tersedia."
 RAG = "search_knowledge"
+UCS = "prioritize_incidents"
+CSP = "recommend_assignments"
+PLAN_UCS_CSP = "plan_ucs_csp"
 logger = logging.getLogger(__name__)
 
 
@@ -37,6 +40,41 @@ RAG_SCHEMA = {
     "type": "object", "required": ["query"], "additionalProperties": False,
     "properties": {"query": {"type": "string", "minLength": 1, "maxLength": 1000}},
 }
+
+
+def _argument_format(name, field, spec):
+    if name == "recommend_assignments" and field == "incident_ids":
+        return 'an array of incident ID strings (for example, ["INC001"])'
+    kind = spec.get("type", "the declared schema")
+    if kind == "array":
+        return f"an array of {spec.get('items', {}).get('type', 'JSON')} items"
+    return kind
+
+
+def _argument_correction(name, schema, args):
+    """Use schema metadata only, never validation messages or rejected values."""
+    properties = schema.get("properties", {})
+    problems = []
+    for error in Draft202012Validator(schema).iter_errors(args):
+        if error.validator == "required":
+            for field in error.validator_value:
+                if field not in error.instance:
+                    expected = _argument_format(name, field, error.schema.get("properties", {}).get(field, {}))
+                    problems.append(f"missing required field {field} (expected {expected})")
+        elif error.path and error.path[0] in properties:
+            field = error.path[0]
+            expected = _argument_format(name, field, properties[field])
+            if error.validator in {"minLength", "maxLength", "minItems", "maxItems", "pattern"}:
+                expected = f"{expected} ({error.validator}: {error.validator_value})"
+            problems.append(f"{field} expected: {expected}")
+        elif error.validator == "additionalProperties":
+            allowed = ", ".join(properties) or "none"
+            problems.append(f"remove unrecognized fields; allowed fields: {allowed}")
+        else:
+            problems.append("arguments must match the declared schema")
+    if problems:
+        return f"{name}: " + "; ".join(dict.fromkeys(problems)) + "."
+    return None
 
 
 class Claim(BaseModel):
@@ -87,7 +125,7 @@ def client_server_mismatch(claim: Claim, evidence: dict) -> bool:
 
 class Decision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    action: Literal["call", "answer", "refuse"]
+    action: Literal["call", "answer", "refuse", "plan_ucs_csp"]
     tool: str = ""
     arguments: dict = Field(default_factory=dict)
     evidence: list[str] = Field(default_factory=list, max_length=8)
@@ -150,31 +188,55 @@ class Agent:
                    for tool in discovered if tool.annotations and tool.annotations.readOnlyHint
                    and tool.annotations.destructiveHint is False}
         catalog[RAG] = {"description": "Search external network knowledge documents", "schema": RAG_SCHEMA}
-        for step in range(1, self.max_steps + 1):
-            started = perf_counter()
-            context = dict(list(evidence.items())[-24:])
+        chain_citations = set()
+        while len(trace) < self.max_steps:
+            step = len(trace) + 1
+            context = {key: evidence[key] for key in chain_citations} | dict(list(evidence.items())[-24:])
             history = [{k: v for k, v in event.items() if k != "observations"} for event in trace]
-            payload = {"question": question, "tools": catalog, "trace": history, "evidence": context}
+            can_chain = (self.max_steps - len(trace) >= 3 and UCS in catalog and CSP in catalog
+                         and not any(event.get("tool") in (UCS, CSP) for event in trace))
+            payload = {"question": question, "tools": catalog, "trace": history, "evidence": context,
+                       "plans": [PLAN_UCS_CSP] if can_chain else []}
             if conversation:
                 payload["conversation"] = conversation
-            calls[0] += 1
             if on_activity:
                 on_activity(f"Langkah {step}: Gemini menyiapkan keputusan…")
+            payload = json.dumps(payload)
+            event = {"step": step}
+            trace.append(event)
+            calls[0] += 1
+            started = perf_counter()
             try:
-                decision = Decision.model_validate_json(await self.decide(json.dumps(payload)))
+                decision = Decision.model_validate_json(await self.decide(payload))
             except ValidationError:
-                trace.append({"step": step, "error": "invalid_decision", "correction": "Return valid decision JSON"})
+                event.update(error="invalid_decision", correction="Return valid decision JSON")
                 continue
             except Exception as error:
-                failure = {"step": step}
-                _record_model_failure(failure, "planner_unavailable", error, started)
-                trace.append(failure)
+                _record_model_failure(event, "planner_unavailable", error, started)
                 return "planner_unavailable", []
-            event = {"step": step, "action": decision.action,
-                     "decision_seconds": round(perf_counter() - started, 4)}
-            trace.append(event)
+            finally:
+                event["decision_seconds"] = round(perf_counter() - started, 4)
+            event["action"] = decision.action
             if decision.action == "refuse":
                 return "refused", []
+            if decision.action == PLAN_UCS_CSP:
+                if not can_chain or decision.tool or decision.arguments or decision.claims or decision.evidence:
+                    event.update(error="invalid_plan",
+                                 correction="Choose an available plan with empty tool, arguments and claims.")
+                    continue
+                await self._invoke_tool(UCS, {}, event, catalog, evidence, seen, on_activity)
+                if event.get("error"):
+                    return "refused", []
+                ranking = event["observations"][0].get("data")
+                ids = ranking.get("incident_ids") if isinstance(ranking, dict) else None
+                csp_event = {"step": step + 1, "action": "call"}
+                trace.append(csp_event)
+                await self._invoke_tool(CSP, {"incident_ids": ids}, csp_event,
+                                        catalog, evidence, seen, on_activity)
+                if csp_event.get("error"):
+                    return "refused", []
+                chain_citations = {f"E{step}.1", f"E{step + 1}.1"}
+                continue
             if decision.action == "answer":
                 citations = decision.evidence
                 if "evidence" not in decision.model_fields_set:
@@ -185,9 +247,13 @@ class Agent:
                 if 1 <= len(citations) <= 8 and all(key in evidence for key in citations):
                     selected = [evidence[key] for key in dict.fromkeys(citations)]
                     cited = {item["citation"]: item for item in selected}
+                    if not chain_citations <= cited.keys():
+                        event.update(error="incomplete_plan_evidence",
+                                     correction="Cite and address both the UCS ranking and the CSP recommendation.")
+                        continue
                     if (all(item["tool"] != RAG for item in selected)
-                            and re.search(r"\b(?:dan|serta)\b", question, re.I)
-                            and re.search(r"\b(?:port|protokol|diagnosis|langkah|cara|checklist|periksa)\b",
+                            and (chain_citations or re.search(r"\b(?:dan|serta)\b", question, re.I))
+                            and re.search(r"\b(?:port|protokol|diagnosis|SOP|langkah|cara|checklist|periksa)\b",
                                           question, re.I)):
                         event.update(error="missing_knowledge_evidence",
                                      correction="The question also asks for procedural knowledge; search_knowledge before answering")
@@ -220,53 +286,66 @@ class Agent:
                         except Exception as error:
                             _record_model_failure(event, "review_unavailable", error, review_started)
                             return "review_unavailable", []
+                        finally:
+                            event["review_seconds"] = round(perf_counter() - review_started, 4)
                         if not verdict.supported:
                             event.update(error="insufficient_support",
                                          correction="Remove mismatched citations, find missing support, or refuse")
                             if verdict.correction:
                                 event["review_feedback"] = verdict.correction
                             continue
+                        event["reviewed"] = True
                     event["validated_claims"] = [claim.model_dump() for claim in decision.claims]
                     return "answered", selected
                 event.update(error="invalid_citation", correction="Select existing evidence or refuse",
                              allowed_citations=list(evidence))
                 continue
-            name, args = decision.tool, decision.arguments
-            event.update(tool=name, arguments=args)
-            schema = catalog.get(name, {}).get("schema")
-            if schema is None or not Draft202012Validator(dict(schema, additionalProperties=False)).is_valid(args):
-                event.update(error="invalid_arguments", correction="Use discovered tool and its schema")
-                continue
-            signature = json.dumps([name, args], sort_keys=True)
-            if seen.get(signature, 0) >= 2:
-                event.update(error="duplicate_call", correction="Use previous observation or change arguments")
-                continue
-            seen[signature] = seen.get(signature, 0) + 1
-            tool_started = perf_counter()
-            if on_activity:
-                on_activity(f"Menjalankan {name}…")
-            try:
-                async with asyncio.timeout(90 if name == RAG else 15):
-                    items, error = await self._observe(name, args)
-            except TimeoutError:
-                items, error = [], "tool_timeout"
-            except MissingKnowledgeIndex:
-                items, error = [], "index_missing"
-            except Exception:
-                items, error = [], "tool_unavailable"
-            event["tool_seconds"] = round(perf_counter() - tool_started, 4)
-            if error not in {"tool_timeout", "tool_unavailable", "mcp_error"}:
-                seen[signature] = 2
-            if error:
-                event.update(error=error, correction="Try a different query/tool or refuse")
-            if on_activity:
-                on_activity(f"`{name}` selesai." if not error else f"`{name}` · `{error}`")
-            event["observations"] = []
-            for index, item in enumerate(items, start=1):
-                key = f"E{step}.{index}"
-                evidence[key] = {"citation": key, "tool": name, **item}
-                event["observations"].append(evidence[key])
+            await self._invoke_tool(decision.tool, decision.arguments, event,
+                                    catalog, evidence, seen, on_activity)
         return "iteration_limit", []
+
+    async def _invoke_tool(self, name, args, event, catalog, evidence, seen, on_activity):
+        schema = catalog.get(name, {}).get("schema")
+        if schema is None:
+            event.update(error="invalid_arguments",
+                         correction=f"Unknown tool. Use a tool from the catalog: {', '.join(catalog)}.")
+            return
+        event["tool"] = name
+        correction = _argument_correction(name, dict(schema, additionalProperties=False), args)
+        if correction:
+            event.update(error="invalid_arguments", correction=correction)
+            return
+        event["arguments"] = args
+        signature = json.dumps([name, args], sort_keys=True)
+        if seen.get(signature, 0) >= 2:
+            event.update(error="duplicate_call", correction="Use previous observation or change arguments")
+            return
+        seen[signature] = seen.get(signature, 0) + 1
+        if on_activity:
+            on_activity(f"Menjalankan {name}…")
+        tool_started = perf_counter()
+        try:
+            async with asyncio.timeout(90 if name == RAG else 15):
+                items, error = await self._observe(name, args)
+        except TimeoutError:
+            items, error = [], "tool_timeout"
+        except MissingKnowledgeIndex:
+            items, error = [], "index_missing"
+        except Exception:
+            items, error = [], "tool_unavailable"
+        finally:
+            event["tool_seconds"] = round(perf_counter() - tool_started, 4)
+        if error not in {"tool_timeout", "tool_unavailable", "mcp_error"}:
+            seen[signature] = 2
+        if error:
+            event.update(error=error, correction="Try a different query/tool or refuse")
+        if on_activity:
+            on_activity(f"`{name}` selesai." if not error else f"`{name}` · `{error}`")
+        event["observations"] = []
+        for index, item in enumerate(items, start=1):
+            key = f"E{event['step']}.{index}"
+            evidence[key] = {"citation": key, "tool": name, **item}
+            event["observations"].append(evidence[key])
 
     async def _observe(self, name, args):
         if name == RAG:
