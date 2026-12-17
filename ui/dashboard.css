@@ -80,6 +80,10 @@ body, .gradio-container {
     overflow: hidden;
 }
 
+#sidebar, #workspace, #references {
+    overflow-wrap: anywhere;
+}
+
 #sidebar {
     --body-text-color: #f7f0df;
     --body-text-color-subdued: #bcb4a4;
@@ -100,6 +104,8 @@ body, .gradio-container {
     padding: 2px 1px 6px;
 }
 
+.nadi-brand > div, .nadi-header > div { min-width: 0; }
+
 .nadi-brand strong {
     display: block;
     color: #fff6e8;
@@ -109,7 +115,7 @@ body, .gradio-container {
     letter-spacing: -1.8px;
 }
 
-.nadi-brand div > span, .nadi-menu-label p, .nadi-project,
+.nadi-brand div > span, .nadi-menu-label, .nadi-project,
 .nadi-header div > span, .nadi-demo {
     font: 600 10px/1.4 var(--nadi-mono);
     letter-spacing: .055em;
@@ -144,9 +150,14 @@ body, .gradio-container {
 
 #new-chat { min-height: 42px; border-radius: 9px; justify-content: flex-start; padding-left: 12px; }
 #new-chat:hover, #send-question:hover { background: #ff9a74; }
-.nadi-menu-label { margin: 5px 3px -9px; }
-.nadi-menu-label p { color: #c5bbaa; text-transform: uppercase; }
-#workflow-menu { gap: 4px; }
+#workflow-label { flex: 0 0 auto; margin: 5px 0 -9px; }
+#workflow-label .nadi-menu-label {
+    margin: 0;
+    padding-inline: 3px;
+    color: #c5bbaa;
+    text-transform: uppercase;
+}
+#workflow-menu { flex: 0 0 auto !important; gap: 4px; }
 
 #workflow-menu .workflow-button {
     min-height: 42px;
@@ -160,6 +171,9 @@ body, .gradio-container {
     text-align: left;
     font-size: 13px;
     font-weight: 600;
+    line-height: 1.35;
+    white-space: normal;
+    min-width: 0;
 }
 
 .workflow-button::before {
@@ -174,10 +188,60 @@ body, .gradio-container {
 .workflow-1::before { border-radius: 50%; }
 .workflow-2::before { transform: rotate(45deg); }
 #workflow-menu .workflow-button:hover { border-color: #605043; background: #3a3028; }
-#sidebar-footer { margin-top: auto; gap: 9px; }
-#theme-mode { background: transparent; padding: 4px 0; border: 0; }
-#theme-mode label { color: #f2e8d9; font-size: 11px; }
-#theme-mode label:has(input:checked) { border-color: #e7906a; background: #423128; }
+#sidebar-footer { flex: 0 0 auto !important; margin-top: auto; gap: 9px; }
+#sidebar-footer > .form, #references > .form {
+    min-width: 0 !important;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+#theme-mode {
+    min-width: 0 !important;
+    overflow: visible !important;
+    background: transparent;
+    padding: 0;
+    border: 0;
+}
+#theme-mode [data-testid="block-info"], #evidence-filter [data-testid="block-info"] {
+    display: block;
+    margin: 0 0 6px;
+    padding: 0 1px;
+    font: 600 11px/1.4 var(--nadi-mono);
+}
+#theme-mode [data-testid="block-info"] { color: #c5bbaa; }
+#theme-mode > .wrap:not([data-testid]) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid #49463e;
+    border-radius: 8px;
+    background: #1e1d1a;
+}
+#theme-mode label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 30px;
+    margin: 0;
+    padding: 4px 2px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: #dfd5c5;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    cursor: pointer;
+}
+#theme-mode label input { position: absolute; inset-inline-start: 0; width: 1px; height: 1px; opacity: 0; }
+#theme-mode label span { margin: 0; color: inherit; }
+#theme-mode label:hover { background: #332f29; }
+#theme-mode label:has(input:checked) { border-color: #80533f; background: #473329; color: #ffe0ca; }
+#theme-mode label:has(input:focus-visible) { outline: 2px solid #f58254; outline-offset: 1px; }
 .nadi-project { color: #c5bbaa; border-top: 1px solid #49463e; padding-top: 11px; }
 
 #workspace { gap: 6px; }
@@ -186,6 +250,7 @@ body, .gradio-container {
 
 .nadi-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 14px;
@@ -218,7 +283,16 @@ body, .gradio-container {
     background: var(--nadi-paper);
 }
 
-#conversation .message { border-radius: 12px; font-size: 14px; line-height: 1.65; }
+#conversation .message {
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 12px;
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+#conversation .message :is(.prose, pre) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#conversation .message pre { white-space: pre-wrap; }
 #conversation .message.bot {
     background: var(--nadi-surface);
     color: var(--nadi-ink);
@@ -244,22 +318,23 @@ body, .gradio-container {
     border-radius: 9px;
     color: var(--nadi-ink);
     padding: 9px 12px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 #question-box textarea::placeholder { color: var(--nadi-muted); }
 #composer-footer { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 #agent-status { min-width: 0 !important; }
 #agent-status p {
     color: var(--nadi-muted);
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
     font: 11px/1.5 var(--nadi-mono);
     margin: 0;
 }
 #agent-status p::before {
     content: "";
-    flex: 0 0 6px;
+    display: inline-block;
+    width: 6px;
     height: 6px;
+    margin-inline-end: 6px;
     border-radius: 50%;
     background: var(--nadi-accent);
 }
@@ -275,9 +350,47 @@ body, .gradio-container {
     overflow: auto;
 }
 
-.nadi-inspector-header { padding: 1px 2px 10px; border-bottom: 1px solid var(--nadi-line); }
-#evidence-filter { background: none; border: 0; padding: 0; }
+.nadi-inspector-header { padding: 1px 1px 10px; border-bottom: 1px solid var(--nadi-line); }
+#references > .block:first-child .html-container { padding: 0; }
+#evidence-filter {
+    min-width: 0 !important;
+    background: none;
+    border: 0;
+    padding: 0;
+    overflow: visible !important;
+}
+#evidence-filter [data-testid="block-info"] { color: var(--nadi-muted); }
+#evidence-filter .wrap:not([data-testid]) {
+    min-height: 37px;
+    background: var(--nadi-surface);
+    border: 1px solid var(--nadi-line);
+    border-radius: 8px;
+}
+#evidence-filter :is(input, .icon-wrap) { color: var(--nadi-ink); }
+#evidence-filter .wrap:not([data-testid]):focus-within { border-color: var(--nadi-accent); }
 #references .nadi-panel { border: 1px solid var(--nadi-line); border-radius: 9px; background: var(--nadi-surface); }
+#references .nadi-panel > .label-wrap {
+    min-height: 42px;
+    padding: 9px 12px;
+    gap: 8px;
+    color: var(--nadi-ink);
+    font-size: 13px;
+    font-weight: 650;
+    line-height: 1.35;
+}
+#references .nadi-panel > .label-wrap .icon {
+    flex: 0 0 7px;
+    width: 7px;
+    height: 7px;
+    margin-inline: 3px;
+    color: var(--nadi-muted);
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    font-size: 0;
+    transform: rotate(-45deg) !important;
+}
+#references .nadi-panel > .label-wrap.open .icon { transform: rotate(45deg) !important; }
+#references .nadi-panel > .label-wrap:focus-visible { outline-offset: -3px; }
 #references .nadi-panel h3 {
     color: var(--nadi-ink);
     font: 700 11px/1.4 var(--nadi-mono);
@@ -291,8 +404,10 @@ body, .gradio-container {
 #references details > summary { cursor: pointer; color: var(--nadi-ink); }
 #references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 #references blockquote { margin-inline: 0; border-inline-start: 2px solid var(--nadi-action); padding-inline-start: 8px; }
-#references table { font-size: 11px; }
-#references .table-wrap { max-width: 100%; overflow: auto; }
+#references table { width: 100%; table-layout: fixed; font-size: 11px; }
+#references :is(th, td) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+#trace-content, #references .table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+#trace-content table { min-width: 30rem; table-layout: auto; }
 
 #dashboard-shell :is(button, a, summary, textarea, input):focus-visible {
     outline: 2px solid #cc532a;
@@ -317,7 +432,7 @@ body, .gradio-container {
     #sidebar { gap: 8px; padding: 12px; }
     .nadi-brand { padding-bottom: 1px; }
     .nadi-brand strong { font-size: 24px; }
-    .nadi-menu-label { display: none; }
+    #workflow-label { display: none; }
     #workflow-menu { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #workflow-menu .workflow-0 { grid-column: 1 / -1; }
     #workflow-menu .workflow-button {

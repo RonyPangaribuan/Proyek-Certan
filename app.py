@@ -286,7 +286,7 @@ def build_app():
                         '<span>ASISTEN JARINGAN KAMPUS</span></div></div>',
                     )
                     reset = gr.Button("＋ Percakapan baru", elem_id="new-chat")
-                    gr.Markdown("Alur kerja", elem_classes="nadi-menu-label")
+                    gr.HTML('<p class="nadi-menu-label">Alur kerja</p>', elem_id="workflow-label")
                     shortcuts = []
                     with gr.Column(elem_id="workflow-menu"):
                         for index, (label, prompt) in enumerate(WORKFLOWS):
@@ -295,7 +295,7 @@ def build_app():
                     with gr.Column(elem_id="sidebar-footer"):
                         theme_mode = gr.Radio(
                             ["Sistem", "Terang", "Gelap"], value="Sistem", label="Tema",
-                            interactive=True, elem_id="theme-mode",
+                            interactive=True, container=False, elem_id="theme-mode",
                         )
                         gr.HTML('<div class="nadi-project">Proyek CERTAN</div>')
 
@@ -329,7 +329,7 @@ def build_app():
                     )
                     evidence_filter = gr.Dropdown(
                         ["Semua", "Dokumen", ("Operasional", "FastMCP")], value="Semua",
-                        label="Tampilkan sumber", interactive=True, elem_id="evidence-filter",
+                        label="Tampilkan sumber", interactive=True, container=False, elem_id="evidence-filter",
                     )
                     with gr.Accordion("Sumber rujukan", open=True, elem_classes="nadi-panel"):
                         with gr.Group() as document_group:
