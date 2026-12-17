@@ -146,26 +146,25 @@ uv run --locked python app.py
 
 Buka alamat lokal yang muncul di terminal. FastMCP diluncurkan melalui stdio
 oleh aplikasi. Gunakan `python app.py` jika lingkungan proyek sudah aktif.
-Pilihan **Tema** di bagian atas dashboard menyediakan mode Sistem, Terang,
-dan Gelap tanpa mengubah percakapan atau bukti yang sedang ditampilkan.
-Layout desktop menempatkan **Percakapan baru** di sidebar, percakapan dan
-input operator di area utama, serta jejak aktivitas dan sumber di panel kanan.
-Pada layar sempit, bagian-bagian itu tersusun vertikal.
+Dashboard **Nadi** adalah asisten jaringan kampus dari CERTAN. Menu **Alur kerja**
+mengisi pertanyaan yang bisa diperiksa sebelum dikirim. Pilihan **Tema** di sidebar
+menyediakan mode Sistem, Terang, dan Gelap tanpa mengubah percakapan atau bukti.
+Ruang percakapan ada di tengah, dengan panel **Rujukan & jejak** di kanan
+pada desktop dan di bawah chat pada layar sempit.
 
-- Pilih contoh UCS → CSP dan kirim. Cocokkan urutan insiden serta tabel
-  teknisi/slot di **Bukti operasional FastMCP** dengan panggilan UCS lalu CSP
+- Pilih **Prioritas & penugasan** dan kirim. Cocokkan urutan insiden serta tabel
+  teknisi/slot di **Bukti operasional** dengan panggilan UCS lalu CSP
   di **Jejak aktivitas agen**. Tidak ada penugasan yang disimpan.
   Validasi klaim menolak penyebutan rekomendasi CSP sebagai penugasan yang
   sudah dilakukan; operator tetap memutuskan tindakan akhir.
-- Coba “Siapa teknisi yang direkomendasikan untuk insiden pertama yang tadi
-  diprioritaskan?” untuk merujuk hasil UCS dan CSP yang sudah tervalidasi
+- Pilih **Cek rekomendasi** untuk merujuk hasil UCS dan CSP yang sudah tervalidasi
   di sesi itu tanpa mengulang alat. Permintaan hitung ulang mengambil bukti
   baru sesuai cakupannya. **Batalkan**
   menghentikan giliran aktif tanpa menghapus riwayat selesai; **Percakapan
   baru** juga mengosongkan konteks. Pekerjaan indeks yang sudah berjalan di
   thread dapat selesai di latar belakang, tetapi hasilnya tidak dipakai.
-- Tanyakan cara diagnosis masalah DNS pada klien Windows dan buka kutipan
-  dari **Rujukan dokumen** untuk memeriksa potongan sumber dan tautannya.
+- Pilih **Diagnosis DNS** dan buka kutipan di **Sumber rujukan** untuk
+  memeriksa potongan sumber dan tautannya.
   Dokumen DNS saat ini terutama mendukung pemeriksaan awal konfigurasi IP dan
   konektivitas klien; jangan menganggap ringkasan itu sebagai prosedur diagnosis
   lengkap tanpa sumber tambahan. Jika bukti tidak cukup, agen harus membatasi

@@ -4,6 +4,7 @@ import asyncio
 from contextlib import suppress
 from html import escape
 import json
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import gradio as gr
@@ -16,71 +17,35 @@ from proyek_certan.followup import previous_assignment
 EMPTY_SOURCES = "<p>Rujukan akan muncul setelah agen menyelesaikan giliran.</p>"
 EMPTY_TRACE = "Aktivitas agen akan muncul di sini."
 INITIAL_STATUS = "Siap menerima pertanyaan."
-EXAMPLES = [
-    "Prioritaskan insiden dengan UCS, lalu rekomendasikan teknisi dan slot dengan CSP.",
-    "Bagaimana cara mendiagnosis masalah DNS pada klien Windows?",
-]
+WORKFLOWS = (
+    ("Prioritas & penugasan", "Prioritaskan insiden dengan UCS, lalu rekomendasikan teknisi dan slot dengan CSP."),
+    ("Diagnosis DNS", "Bagaimana cara mendiagnosis masalah DNS pada klien Windows?"),
+    ("Cek rekomendasi", "Siapa teknisi yang direkomendasikan untuk insiden pertama yang tadi diprioritaskan?"),
+)
 MAX_QUESTION_LENGTH = 2000
 CONTEXT_TURNS = 4
-DASHBOARD_CSS = """
-body { --certan-heading: #222642; --certan-muted: #697087; --certan-shell: #faf9ff;
-       --certan-surface: #fff; --certan-answer: #f2efff; --certan-border: #e5e2f1;
-       --certan-status: #f1efff; --certan-accent: #6559d9; --certan-dots: #e8e4f8; }
-body.dark { --certan-heading: #f0efff; --certan-muted: #b8b6d0;
-            --certan-shell: #171828; --certan-surface: #22243a;
-            --certan-answer: #302d50; --certan-border: #41415f;
-            --certan-status: #302d50; --certan-accent: #aca2ff;
-            --certan-dots: #292b42; }
-#dashboard-shell { max-width: 1500px; margin: auto; padding: 10px; }
-#app-frame { border: 1px solid var(--certan-border); border-radius: 18px;
-             background: var(--certan-surface); overflow: hidden; gap: 0; }
-#sidebar { background: var(--certan-surface); border-right: 1px solid var(--certan-border);
-           padding: 18px 14px; min-width: 0; gap: 16px; }
-#sidebar-brand h2 { margin: 0; font-size: 1.2rem; color: var(--certan-heading); }
-#sidebar-brand h2::before { content: '✦'; color: var(--certan-accent); margin-right: 8px; }
-#sidebar-label { color: var(--certan-muted); font-size: .82rem; }
-#sidebar-note { color: var(--certan-muted); font-size: .86rem; line-height: 1.5; }
-#workspace { min-width: 0; gap: 0; }
-#workspace-header { padding: 18px 24px 8px; border-bottom: 1px solid var(--certan-border);
-                    background: var(--certan-surface); align-items: center; }
-#dashboard-heading { margin-bottom: 0; }
-#dashboard-heading h1 { color: var(--certan-heading); margin-bottom: 4px; }
-#dashboard-heading p { color: var(--certan-muted); }
-#operator-layout { background-color: var(--certan-shell);
-                   background-image: radial-gradient(var(--certan-dots) 1px, transparent 1px);
-                   background-size: 20px 20px; padding: 24px; gap: 22px; align-items: stretch; }
-#conversation, #references { min-width: 0; }
-#conversation { border: 1px solid var(--certan-border); border-radius: 14px;
-                background: var(--certan-surface); box-shadow: 0 12px 32px #30266510; }
-#conversation .message.bot { background: var(--certan-answer); }
-#question-box { background: var(--certan-surface); border: 1px solid var(--certan-border);
-                border-radius: 14px; box-shadow: 0 12px 32px #30266510; }
-#agent-status { border-left: 3px solid var(--certan-accent); background: var(--certan-status);
-                border-radius: 8px; padding: 10px 14px; margin: 2px 0; }
-#actions { align-items: center; justify-content: flex-end; }
-#actions button.primary, #new-chat { background: var(--certan-accent); border-color: var(--certan-accent); }
-#references { gap: 12px; }
-#references .panel { background: var(--certan-surface); border: 1px solid var(--certan-border);
-                      border-radius: 14px; padding: 10px 14px; box-shadow: 0 12px 32px #30266510; }
-#references .panel h3 { margin: 0 0 8px; color: var(--certan-heading); }
-#references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-#references section { padding: 8px 0; border-bottom: 1px solid var(--border-color-primary); }
-#references details { overflow-wrap: anywhere; }
-@media (max-width: 980px) {
-    #app-frame { flex-direction: column; }
-    #sidebar { border-right: 0; border-bottom: 1px solid var(--certan-border); }
-    #sidebar, #workspace { width: 100% !important; max-width: none !important; }
-    #sidebar-note { display: none; }
-}
-@media (max-width: 700px) {
-    #dashboard-shell { padding: 0; }
-    #workspace-header { padding: 14px; }
-    #operator-layout { flex-direction: column; padding: 12px; }
-    #operator-layout > div { min-width: 0 !important; width: 100%; }
-    #conversation { max-height: 40dvh; }
-    #actions button { min-width: 0 !important; }
-}
+DASHBOARD_CSS = (Path(__file__).resolve().parent / "ui" / "dashboard.css").read_text(encoding="utf-8")
+
+NADI_MARK = '<span class="nadi-mark" aria-hidden="true"><i></i><i></i><i></i></span>'
+WELCOME = f"""
+<div class="nadi-welcome">
+  {NADI_MARK}
+  <h2>Apa yang ingin Anda periksa?</h2>
+  <p>Pilih alur kerja, atau ajukan pertanyaan tentang insiden dan SOP jaringan kampus.</p>
+</div>
 """
+THEME_JS = """(mode) => {
+    const media = (window.nadiThemeMedia ??= matchMedia('(prefers-color-scheme: dark)'));
+    const apply = () => {
+        const dark = mode === 'Gelap' || (mode === 'Sistem' && media.matches);
+        document.documentElement.dataset.nadiTheme = dark ? 'dark' : 'light';
+        document.body.classList.toggle('dark', dark);
+    };
+    if (window.nadiThemeListener) media.removeEventListener('change', window.nadiThemeListener);
+    window.nadiThemeListener = apply;
+    if (mode === 'Sistem') media.addEventListener('change', apply);
+    apply();
+}"""
 STATUS_MESSAGES = {
     "refused": REFUSAL,
     "timeout": "Agen melewati batas waktu. Coba lagi dengan pertanyaan yang lebih spesifik.",
@@ -311,66 +276,78 @@ def evidence_visibility(selection):
 
 
 def build_app():
-    with gr.Blocks(title="CERTAN · Insiden jaringan kampus") as app:
+    with gr.Blocks(title="Nadi · CERTAN", fill_width=True) as app:
         with gr.Column(elem_id="dashboard-shell"):
             session = gr.State(([], []))
             with gr.Row(elem_id="app-frame"):
-                with gr.Column(scale=1, min_width=205, elem_id="sidebar"):
-                    gr.Markdown("## CERTAN", elem_id="sidebar-brand")
+                with gr.Column(scale=1, min_width=192, elem_id="sidebar"):
+                    gr.HTML(
+                        f'<div class="nadi-brand">{NADI_MARK}<div><strong>Nadi</strong>'
+                        '<span>ASISTEN JARINGAN KAMPUS</span></div></div>',
+                    )
                     reset = gr.Button("＋ Percakapan baru", elem_id="new-chat")
-                    gr.Markdown("**PANDUAN CEPAT**", elem_id="sidebar-label")
-                    gr.Markdown("Prioritaskan insiden dengan UCS, periksa rekomendasi CSP, "
-                                "atau telusuri SOP jaringan. Semua data operasional adalah sintetis.",
-                                elem_id="sidebar-note")
-                with gr.Column(scale=5, min_width=0, elem_id="workspace"):
-                    with gr.Row(elem_id="workspace-header"):
-                        gr.Markdown(
-                            "# Copilot Insiden Jaringan\n"
-                            "Pendukung keputusan jaringan kampus · keputusan akhir tetap di tangan operator.",
-                            elem_id="dashboard-heading",
+                    gr.Markdown("Alur kerja", elem_classes="nadi-menu-label")
+                    shortcuts = []
+                    with gr.Column(elem_id="workflow-menu"):
+                        for index, (label, prompt) in enumerate(WORKFLOWS):
+                            button = gr.Button(label, elem_classes=["workflow-button", f"workflow-{index}"])
+                            shortcuts.append((button, prompt))
+                    with gr.Column(elem_id="sidebar-footer"):
+                        theme_mode = gr.Radio(
+                            ["Sistem", "Terang", "Gelap"], value="Sistem", label="Tema",
+                            interactive=True, elem_id="theme-mode",
                         )
-                        theme_mode = gr.Radio(["Sistem", "Terang", "Gelap"], value="Sistem",
-                                              label="Tema", interactive=True, min_width=190)
-                    with gr.Row(elem_id="operator-layout"):
-                        with gr.Column(scale=3, min_width=300):
-                            chat = gr.Chatbot(label="Percakapan", height=430, render_markdown=False,
-                                              buttons=["copy", "copy_all"],
-                                              elem_id="conversation")
-                            question = gr.Textbox(
-                                label="Pertanyaan operator",
-                                placeholder="Tanyakan SOP, prioritaskan insiden, atau periksa rekomendasi penugasan…",
-                                lines=2, max_lines=4, elem_id="question-box",
-                            )
+                        gr.HTML('<div class="nadi-project">Proyek CERTAN</div>')
+
+                with gr.Column(scale=4, min_width=0, elem_id="workspace"):
+                    with gr.Column(elem_id="chat-panel"):
+                        gr.HTML(
+                            '<header class="nadi-header"><div><span>Ruang operator</span>'
+                            '<h1>Percakapan</h1></div>'
+                            '<span class="nadi-demo">Data sintetis</span></header>',
+                        )
+                        chat = gr.Chatbot(
+                            label="Percakapan", show_label=False, height=475, render_markdown=False,
+                            buttons=["copy", "copy_all"], placeholder=WELCOME,
+                            elem_id="conversation",
+                        )
+                    with gr.Column(elem_id="composer"):
+                        question = gr.Textbox(
+                            label="Pertanyaan operator", show_label=False,
+                            placeholder="Tulis pertanyaan tentang jaringan kampus…",
+                            lines=2, max_lines=5, elem_id="question-box",
+                        )
+                        with gr.Row(elem_id="composer-footer"):
                             status = gr.Markdown(INITIAL_STATUS, label="Status", elem_id="agent-status")
                             with gr.Row(elem_id="actions"):
-                                send = gr.Button("Kirim", variant="primary")
-                                stop = gr.Button("Batalkan")
-                            gr.Examples(EXAMPLES, inputs=question, label="Contoh pertanyaan")
-                        with gr.Column(scale=2, min_width=280, elem_id="references"):
-                            evidence_filter = gr.Dropdown(
-                                ["Semua", "Dokumen", "FastMCP"], value="Semua",
-                                label="Filter jenis bukti", interactive=True,
-                            )
-                            with gr.Group(elem_classes="panel"):
-                                with gr.Accordion("Jejak aktivitas agen", open=True):
-                                    trace = gr.Markdown(EMPTY_TRACE)
-                            with gr.Group(elem_classes="panel"):
-                                with gr.Accordion("Sumber rujukan", open=True):
-                                    with gr.Group() as document_group:
-                                        gr.Markdown("### Dokumen")
-                                        sources = gr.HTML(EMPTY_SOURCES)
-                                    with gr.Group() as operation_group:
-                                        gr.Markdown("### Bukti operasional FastMCP")
-                                        operations = gr.HTML()
+                                stop = gr.Button("Batalkan", elem_id="cancel-turn")
+                                send = gr.Button("Kirim ↗", variant="primary", elem_id="send-question")
 
+                with gr.Column(scale=2, min_width=264, elem_id="references"):
+                    gr.HTML(
+                        '<header class="nadi-inspector-header"><h2>Rujukan &amp; jejak</h2></header>',
+                    )
+                    evidence_filter = gr.Dropdown(
+                        ["Semua", "Dokumen", ("Operasional", "FastMCP")], value="Semua",
+                        label="Tampilkan sumber", interactive=True, elem_id="evidence-filter",
+                    )
+                    with gr.Accordion("Sumber rujukan", open=True, elem_classes="nadi-panel"):
+                        with gr.Group() as document_group:
+                            gr.Markdown("### Dokumen")
+                            sources = gr.HTML(EMPTY_SOURCES)
+                        with gr.Group() as operation_group:
+                            gr.Markdown("### Bukti operasional")
+                            operations = gr.HTML()
+                    with gr.Accordion("Jejak aktivitas agen", open=True, elem_classes="nadi-panel"):
+                        trace = gr.Markdown(EMPTY_TRACE, elem_id="trace-content")
+
+            for button, prompt in shortcuts:
+                button.click(lambda text=prompt: text, outputs=question, queue=False, show_progress="hidden")
             evidence_filter.change(evidence_visibility, inputs=evidence_filter,
                                    outputs=[document_group, operation_group], queue=False)
-            theme_mode.change(
-                fn=None, inputs=theme_mode, outputs=None, queue=False,
-                js="(mode) => { document.body.classList.toggle('dark', mode === 'Gelap' || "
-                   "(mode === 'Sistem' && matchMedia('(prefers-color-scheme: dark)').matches)); }",
-            )
+            theme_mode.change(fn=None, inputs=theme_mode, outputs=None, queue=False, js=THEME_JS)
 
+        app.load(fn=None, inputs=theme_mode, outputs=None, queue=False, js=THEME_JS)
         outputs = [chat, session, question, sources, trace, operations, status]
         request = gr.on(
             triggers=[question.submit, send.click], fn=reply, inputs=[question, session],
@@ -404,4 +381,4 @@ def prepare_search():
 
 if __name__ == "__main__":
     prepare_search()
-    build_app().queue().launch(server_name="127.0.0.1", share=False, css=DASHBOARD_CSS)
+    build_app().queue().launch(server_name="127.0.0.1", share=False, css=DASHBOARD_CSS, footer_links=[])

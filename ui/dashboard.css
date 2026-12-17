@@ -1,0 +1,344 @@
+:root {
+    color-scheme: light;
+    --nadi-canvas: #dcd7cb;
+    --nadi-frame: #232321;
+    --nadi-sidebar: #242421;
+    --nadi-paper: #f2efe6;
+    --nadi-surface: #fbf8f0;
+    --nadi-ink: #25251f;
+    --nadi-muted: #625c52;
+    --nadi-line: #d9d2c3;
+    --nadi-accent: #a83a19;
+    --nadi-action: #f58254;
+    --nadi-hint: #f0decc;
+    --nadi-sans: "Segoe UI", system-ui, sans-serif;
+    --nadi-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+:root[data-nadi-theme="dark"] {
+    color-scheme: dark;
+    --nadi-canvas: #181815;
+    --nadi-frame: #10100e;
+    --nadi-sidebar: #242421;
+    --nadi-paper: #272722;
+    --nadi-surface: #303029;
+    --nadi-ink: #f7f1e4;
+    --nadi-muted: #c5baaa;
+    --nadi-line: #45453a;
+    --nadi-accent: #ffab87;
+    --nadi-hint: #3e2e26;
+}
+
+body, .gradio-container {
+    background: var(--nadi-canvas) !important;
+}
+
+.gradio-container {
+    max-width: none !important;
+    padding: 0 !important;
+    font-family: var(--nadi-sans) !important;
+}
+
+.gradio-container > .main.app { padding: 0 !important; }
+
+#dashboard-shell {
+    --body-text-color: var(--nadi-ink);
+    --body-text-color-subdued: var(--nadi-muted);
+    --background-fill-primary: var(--nadi-paper);
+    --background-fill-secondary: var(--nadi-surface);
+    --block-background-fill: var(--nadi-paper);
+    --block-border-color: var(--nadi-line);
+    --block-label-text-color: var(--nadi-muted);
+    --border-color-primary: var(--nadi-line);
+    --input-background-fill: var(--nadi-surface);
+    --input-border-color: var(--nadi-line);
+    --link-text-color: var(--nadi-accent);
+    box-sizing: border-box;
+    max-width: 1620px;
+    margin: 0 auto;
+    padding: 14px;
+    color: var(--nadi-ink);
+}
+
+#app-frame {
+    display: grid !important;
+    grid-template-columns: 214px minmax(0, 1fr) minmax(278px, 24%);
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px;
+    background: var(--nadi-frame);
+    border-radius: 18px;
+}
+
+#app-frame > *, #workspace > * {
+    min-width: 0 !important;
+    width: 100% !important;
+}
+
+#sidebar, #chat-panel, #composer, #references {
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+#sidebar {
+    --body-text-color: #f7f0df;
+    --body-text-color-subdued: #bcb4a4;
+    --block-label-text-color: #bcb4a4;
+    --border-color-primary: #49463e;
+    --input-background-fill: #302e29;
+    --input-border-color: #49463e;
+    gap: 17px;
+    padding: 23px 15px 15px;
+    background: var(--nadi-sidebar);
+    color: #f7f0df;
+}
+
+.nadi-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px 1px 6px;
+}
+
+.nadi-brand strong {
+    display: block;
+    color: #fff6e8;
+    font-size: 29px;
+    font-weight: 770;
+    line-height: 1;
+    letter-spacing: -1.8px;
+}
+
+.nadi-brand div > span, .nadi-menu-label p, .nadi-project,
+.nadi-header div > span, .nadi-demo {
+    font: 600 10px/1.4 var(--nadi-mono);
+    letter-spacing: .055em;
+}
+
+.nadi-brand div > span { color: #c5bbaa; display: block; margin-top: 6px; }
+
+.nadi-mark {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--nadi-action);
+    color: #2a1a14;
+    transform: rotate(-8deg);
+}
+
+.nadi-mark i { width: 4px; height: 9px; border-radius: 4px; background: currentColor; }
+.nadi-mark i:nth-child(2) { height: 18px; }
+.nadi-mark i:nth-child(3) { height: 13px; }
+
+#new-chat, #send-question {
+    background: var(--nadi-action);
+    border: 1px solid transparent;
+    color: #2b1912;
+    font-weight: 700;
+}
+
+#new-chat { min-height: 42px; border-radius: 9px; justify-content: flex-start; padding-left: 12px; }
+#new-chat:hover, #send-question:hover { background: #ff9a74; }
+.nadi-menu-label { margin: 5px 3px -9px; }
+.nadi-menu-label p { color: #c5bbaa; text-transform: uppercase; }
+#workflow-menu { gap: 4px; }
+
+#workflow-menu .workflow-button {
+    min-height: 42px;
+    justify-content: flex-start;
+    gap: 9px;
+    padding: 8px 10px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #f2e8d9;
+    text-align: left;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.workflow-button::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border: 1px solid #f58254;
+    border-radius: 2px;
+}
+
+.workflow-1::before { border-radius: 50%; }
+.workflow-2::before { transform: rotate(45deg); }
+#workflow-menu .workflow-button:hover { border-color: #605043; background: #3a3028; }
+#sidebar-footer { margin-top: auto; gap: 9px; }
+#theme-mode { background: transparent; padding: 4px 0; border: 0; }
+#theme-mode label { color: #f2e8d9; font-size: 11px; }
+#theme-mode label:has(input:checked) { border-color: #e7906a; background: #423128; }
+.nadi-project { color: #c5bbaa; border-top: 1px solid #49463e; padding-top: 11px; }
+
+#workspace { gap: 6px; }
+#chat-panel, #composer, #references { background: var(--nadi-paper); }
+#chat-panel { gap: 0; }
+
+.nadi-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    padding: 17px 22px 15px;
+    border-bottom: 1px solid var(--nadi-line);
+}
+
+.nadi-header div > span { color: var(--nadi-muted); }
+.nadi-header h1, .nadi-inspector-header h2 {
+    color: var(--nadi-ink);
+    margin: 3px 0 0;
+    letter-spacing: -.035em;
+    line-height: 1.12;
+}
+.nadi-header h1 { font-size: 24px; }
+.nadi-inspector-header h2 { font-size: 21px; }
+.nadi-demo {
+    flex: 0 0 auto;
+    color: var(--nadi-accent);
+    background: var(--nadi-hint);
+    border-radius: 5px;
+    padding: 6px 8px;
+}
+
+#conversation {
+    min-height: 195px;
+    height: clamp(195px, calc(100dvh - 268px), 690px) !important;
+    border: 0;
+    box-shadow: none;
+    background: var(--nadi-paper);
+}
+
+#conversation .message { border-radius: 12px; font-size: 14px; line-height: 1.65; }
+#conversation .message.bot {
+    background: var(--nadi-surface);
+    color: var(--nadi-ink);
+    border: 1px solid var(--nadi-line);
+}
+#conversation .message.user {
+    background: var(--nadi-action);
+    color: #2b1912;
+    border-color: transparent;
+}
+#conversation .message.user .prose, #conversation .message.user .prose p { color: inherit; }
+
+.nadi-welcome { max-width: 365px; padding: 18px; text-align: center; }
+.nadi-welcome .nadi-mark { width: 52px; height: 52px; margin-bottom: 16px; }
+.nadi-welcome h2 { color: var(--nadi-ink); font: 740 clamp(22px, 2.35vw, 33px)/1.15 var(--nadi-sans); }
+.nadi-welcome p { color: var(--nadi-muted); margin: 9px 0 0; line-height: 1.55; }
+
+#composer { gap: 7px; padding: 12px 14px; }
+#question-box { border: none; box-shadow: none; background: transparent; padding: 0; }
+#question-box textarea {
+    background: var(--nadi-surface);
+    border: 1px solid var(--nadi-line);
+    border-radius: 9px;
+    color: var(--nadi-ink);
+    padding: 9px 12px;
+}
+#question-box textarea::placeholder { color: var(--nadi-muted); }
+#composer-footer { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+#agent-status { min-width: 0 !important; }
+#agent-status p {
+    color: var(--nadi-muted);
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font: 11px/1.5 var(--nadi-mono);
+    margin: 0;
+}
+#agent-status p::before {
+    content: "";
+    flex: 0 0 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--nadi-accent);
+}
+#actions { flex-wrap: nowrap; width: auto !important; gap: 6px; justify-content: flex-end; min-width: 0 !important; }
+#actions button { flex: 0 0 auto; min-width: 0; min-height: 35px; padding: 6px 11px; border-radius: 7px; }
+#cancel-turn { background: var(--nadi-surface); color: var(--nadi-ink); border: 1px solid var(--nadi-line); }
+#cancel-turn:hover { border-color: var(--nadi-accent); }
+
+#references {
+    gap: 10px;
+    padding: 17px 14px 13px;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+}
+
+.nadi-inspector-header { padding: 1px 2px 10px; border-bottom: 1px solid var(--nadi-line); }
+#evidence-filter { background: none; border: 0; padding: 0; }
+#references .nadi-panel { border: 1px solid var(--nadi-line); border-radius: 9px; background: var(--nadi-surface); }
+#references .nadi-panel h3 {
+    color: var(--nadi-ink);
+    font: 700 11px/1.4 var(--nadi-mono);
+    margin: 4px 0 0;
+    text-transform: uppercase;
+}
+#references .nadi-panel p, #references .nadi-panel li { font-size: 12px; color: var(--nadi-muted); }
+#references .nadi-panel a { color: var(--nadi-accent); }
+#references section + section { border-top: 1px solid var(--nadi-line); padding-top: 8px; }
+#references details { margin-bottom: 8px; overflow-wrap: anywhere; }
+#references details > summary { cursor: pointer; color: var(--nadi-ink); }
+#references pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#references blockquote { margin-inline: 0; border-inline-start: 2px solid var(--nadi-action); padding-inline-start: 8px; }
+#references table { font-size: 11px; }
+#references .table-wrap { max-width: 100%; overflow: auto; }
+
+#dashboard-shell :is(button, a, summary, textarea, input):focus-visible {
+    outline: 2px solid #cc532a;
+    outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+    #app-frame { grid-template-columns: 186px minmax(0, 1fr) 250px; }
+    #sidebar { padding-inline: 11px; }
+    .nadi-brand div > span { font-size: 9px; }
+}
+@media (max-width: 880px) {
+    #app-frame { grid-template-columns: 180px minmax(0, 1fr); }
+    #references { grid-column: 2; max-height: none; }
+    #sidebar { grid-row: span 2; }
+    #conversation { height: clamp(315px, 55dvh, 590px) !important; }
+}
+@media (max-width: 620px) {
+    #dashboard-shell { padding: 6px; }
+    #app-frame { grid-template-columns: minmax(0, 1fr); padding: 4px; gap: 4px; border-radius: 12px; }
+    #sidebar, #references { grid-column: auto; grid-row: auto; }
+    #sidebar { gap: 8px; padding: 12px; }
+    .nadi-brand { padding-bottom: 1px; }
+    .nadi-brand strong { font-size: 24px; }
+    .nadi-menu-label { display: none; }
+    #workflow-menu { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #workflow-menu .workflow-0 { grid-column: 1 / -1; }
+    #workflow-menu .workflow-button {
+        width: 100% !important;
+        min-width: 0;
+        min-height: 34px !important;
+        padding: 5px;
+        justify-content: center;
+        text-align: center;
+    }
+    #sidebar-footer {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) max-content;
+        align-items: center;
+    }
+    #theme-mode, #sidebar-footer > :last-child { width: auto !important; min-width: 0 !important; }
+    .nadi-project { border: 0; padding-top: 0; }
+    #workspace { gap: 4px; }
+    .nadi-header { padding: 11px 13px; }
+    .nadi-header h1 { font-size: 21px; }
+    #conversation { height: clamp(220px, 38dvh, 400px) !important; min-height: 0; }
+    #composer { padding: 9px; }
+    #references { padding: 12px; }
+}
