@@ -171,15 +171,14 @@ Pada layar sempit, bagian-bagian itu tersusun vertikal.
   lengkap tanpa sumber tambahan. Jika bukti tidak cukup, agen harus membatasi
   jawaban atau menolak klaim yang tidak didukung.
 
-Dashboard mengalirkan aktivitas nyata saat penemuan alat, perencanaan,
-panggilan alat, dan pemeriksaan bukti. Setelah keputusan lengkap lolos
-validasi sitasi dan review dukungan bukti, generator menayangkan teks klaim
-tervalidasi token demi token beserta panel sumbernya. Riwayat sesi baru
-disimpan pada pembaruan akhir. Dashboard menerima keputusan dari API streaming
-Gemini dan merakit fragmen JSON di server. Chat hanya menampilkan hasil setelah
-validasi, sehingga teks tidak muncul serentak dengan generasi mentah model.
-Panel bukti dikirim sekali selama streaming agar kutipan tetap dapat dibuka
-tanpa dirender ulang pada setiap potongan teks.
+Dashboard menayangkan unit klaim lengkap beserta sitasi, bukan token mentah
+atau teks yang dipotong per kata. Prototipe untuk contoh diagnosis DNS Windows
+memeriksa setiap klaim dari satu stream Gemini memakai bukti ChromaDB giliran
+aktif. Klaim yang lolos dikirim langsung dengan kutipannya; klaim berikutnya
+menunggu pemeriksaannya sendiri. Jejak mencatat waktu klaim pertama disetujui,
+klaim terakhir diterima, dan stream model selesai. Alur lain tetap menunggu
+keputusan dan review lengkap. Konteks untuk giliran berikutnya hanya
+diperbarui saat giliran berhasil.
 Permintaan agen diproses satu per satu pada antrean Gradio untuk menghindari
 pemuatan embedding dan panggilan model bersamaan yang membebani demo lokal.
 

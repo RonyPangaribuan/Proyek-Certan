@@ -4,7 +4,7 @@ Untuk Doy (laporan) dan Indah (video): gunakan langkah penyiapan dari
 [README](../../README.md#demonstrasi-milestone-5). Data FastMCP sintetis; slot dan
 teknisi yang tampil adalah rekomendasi, bukan penugasan yang telah disimpan.
 
-## Perilaku yang didemonstrasikan
+## Perilaku baseline sebelum prototipe streaming DNS
 
 Status alat tampil selama pemrosesan. Teks jawaban pertama muncul setelah
 keputusan JSON lengkap lolos validasi sitasi dan review bukti; generator Gradio
@@ -258,17 +258,67 @@ merujuk hasil yang sudah diperiksa, bukan meminta rekomendasi baru.
 Tautan `DOC02-0001` membuka [Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance);
 bagian *Client-side issues* memuat konfigurasi IP dan konektivitas jaringan.
 
+## Prototipe streaming klaim DNS (17 Desember 2026)
+
+Revisi yang diuji: commit dasar `326a782c24c66407bcf776fb16321e084d1ab88e`
+dengan patch working tree. Hash blob diff kode dan tes:
+`7bb76dfe56fcfe483773837669cf3c2b9a3e5f58` (keluaran
+`git diff --binary -- app.py src/proyek_certan/agent_cli.py src/proyek_certan/agent_core.py src/proyek_certan/gemini.py tests/test_dashboard.py | git hash-object --stdin`).
+
+**Tes terskrip.** Tes menahan fragmen dari model sebelum objek klaim kedua
+lengkap. Gradio sudah menerima klaim pertama dan kartu sitasi yang sama
+sebelum tes melepas respons kedua. ID palsu tidak dikirim ke reviewer.
+HTTP 503 pada review klaim kedua menahan klaim tersebut, mempertahankan
+klaim pertama yang telah lolos, dan sesi bisa melanjutkan pertanyaan.
+Menutup generator dashboard juga menutup stream model yang tertahan.
+Suite terfokus: 49 lulus.
+
+**Uji live.** DNS mandiri lalu sesi baru UCS → CSP → follow-up → DNS tanpa
+reset antargiliran. Embedding dari cache, retrieval ChromaDB, dan Gemini
+nyata. Browser mengukur sejak klik Kirim; kolom *akhir model* di browser
+adalah saat status akhir stream diterima. Jumlah model adalah panggilan
+logis planner/generasi/reviewer, bukan permintaan HTTP akibat retry.
+
+| Uji | Giliran | Model | Klaim pertama / akhir model / total browser | Hasil |
+| --- | --- | ---: | --- | --- |
+| Mandiri | DNS | 4 | 18,19 / 17,63 / 19,63 dtk | Lulus; dua klaim, dua review; panel `E1.4` dibuka. |
+| Sesi lengkap | UCS → CSP | 3 | 15,35 / — / 16,03 dtk | Lulus; `INC011 → TECH004 → SLOT_3`, `E1.1` dan `E2.1`. |
+| Sesi lengkap | Follow-up historis | 0 | 0,35 / — / 0,41 dtk | Lulus; `G1-E1.1` dan `G1-E2.1`. |
+| Sesi lengkap | DNS | 4 | 16,12 / 15,42 / 17,06 dtk | Lulus; dua klaim, dua review; panel `E1.2` dibuka. |
+
+Sejak awal **generasi DNS di server**, klaim terakhir diterima pada
+1,766 / 1,720 dtk (mandiri / sesi lengkap), stream berakhir pada
+1,783 / 1,725 dtk, dan klaim pertama lolos review pada 2,355 / 2,353 dtk.
+Kedua sitasi yang dibuka mengarah ke `DOC02-0001`. Bagian
+[*Client-side issues* di Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance#client-side-issues)
+mencantumkan konfigurasi IP dan konektivitas jaringan, sesuai klaim pertama.
+
+**Dampak dan kesimpulan rubrik.** Jumlah model DNS naik dari 3 ke 4 karena
+dua review per klaim menggantikan satu review jawaban lengkap. UCS–CSP
+tetap 3 dan follow-up tetap 0. Total DNS dalam sesi ini (17,06 dtk)
+tidak lebih lambat dari dua sampel baseline (18,90 dan 20,58 dtk);
+sampel ini belum cukup untuk menyimpulkan perubahan latensi yang konsisten.
+Yang dikirim adalah **klaim tervalidasi dengan sitasi**, bukan token mentah
+atau simulasi ketikan. Tes membuktikan klaim dapat tampil sebelum bagian
+berikutnya selesai dihasilkan. Pada kedua uji live, review pertama lebih
+lama daripada sisa generasi: klaim pertama tampil sebelum giliran selesai
+diproses, **tetapi sesudah generasi Gemini berakhir**. Tumpang tindih
+tayangan dengan generasi live belum terbukti. Naskah rubrik T05 terpisah tidak
+ditemukan di repo atau Drive; kriteria di sini mengikuti brief tugas.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.
-- **0:20–1:05** — Kirim prompt UCS → CSP. Tunjukkan teks tervalidasi yang mengalir,
+- **0:20–1:05** — Kirim prompt UCS → CSP. Tunjukkan hasil tervalidasi,
   jejak urutan alat, dan cocokkan baris prioritas pertama dengan tabel.
 - **1:05–1:35** — Kirim follow-up historis di sesi yang sama. Tunjukkan
   rujukan sesi ke hasil UCS dan CSP pada giliran pertama.
-- **1:35–2:25** — Jalankan DNS Windows dan buka panel sitasi. Cocokkan
-  pemeriksaan IP/konektivitas dengan bagian klien pada dokumen sumber.
+- **1:35–2:25** — Jalankan contoh DNS Windows dan buka panel sitasi.
+  Cocokkan klaim IP/konektivitas dengan bagian klien pada dokumen sumber.
+  Buka jejak untuk membandingkan persetujuan klaim pertama dan akhir stream;
+  jangan menyebutnya tayangan selama generasi jika akhir stream lebih dulu.
 - **2:25–2:50** — Tunjukkan Batalkan dan Percakapan baru, lalu jelaskan
-  bahwa token yang ditayangkan berasal dari klaim yang sudah divalidasi,
+  bahwa yang ditayangkan ialah unit klaim tervalidasi dengan sitasi,
   bukan fragmen JSON mentah Gemini.
 
 Siapkan cache model dan coba DNS sekali pada proses demo sebelum merekam.

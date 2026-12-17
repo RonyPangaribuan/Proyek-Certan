@@ -85,7 +85,8 @@ async def run(question: str, *, planner=None, conversation=(), on_activity=None,
                     initialized = True
                     if on_activity:
                         on_activity("MCP terhubung. Agen sedang memproses permintaan.")
-                    agent = Agent(planner, session, search, review=planner.review if owned else None)
+                    agent = Agent(planner, session, search, review=planner.review if owned else None,
+                                  stream_claims=getattr(planner, "stream_dns", None) if owned else None)
                     result = await agent.run(question, conversation=context,
                                              on_activity=on_activity, on_claim=on_claim)
                     assignment = reviewed_first_assignment(result)

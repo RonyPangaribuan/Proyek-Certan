@@ -1,6 +1,7 @@
 """Bounded ReAct loop with citation-checked, evidence-based synthesis."""
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import aclosing, suppress
 from dataclasses import asdict
 import json
 import logging
@@ -16,6 +17,8 @@ RAG = "search_knowledge"
 UCS = "prioritize_incidents"
 CSP = "recommend_assignments"
 PLAN_UCS_CSP = "plan_ucs_csp"
+DNS_STREAM_QUESTION = "bagaimana cara mendiagnosis masalah dns pada klien windows"
+CLAIM_LABELS = {"fact": "Fakta", "recommendation": "Rekomendasi", "limitation": "Keterbatasan"}
 logger = logging.getLogger(__name__)
 
 
@@ -138,15 +141,21 @@ class Review(BaseModel):
     correction: str = Field(default="", max_length=400)
 
 
+def _claim_line(claim):
+    return f"{CLAIM_LABELS[claim['kind']]}: {claim['text']} [{', '.join(claim['evidence'])}]"
+
+
 class Agent:
     """Discover tools, process observations and render only selected evidence."""
 
     def __init__(self, decide: Callable[[str], Awaitable[str]], session,
-                 retrieve: Callable[[str], Awaitable[list]], *, review=None, max_steps=8, timeout=180):
+                 retrieve: Callable[[str], Awaitable[list]], *, review=None, stream_claims=None,
+                 max_steps=8, timeout=180):
         self.decide = decide
         self.session = session
         self.retrieve = retrieve
         self.review = review
+        self.stream_claims = stream_claims
         self.max_steps = max_steps
         self.timeout = timeout
 
@@ -159,19 +168,21 @@ class Agent:
         try:
             async with asyncio.timeout(self.timeout):
                 status, selected = await self._loop(
-                    question, trace, evidence, seen, calls, conversation, on_activity
+                    question, trace, evidence, seen, calls, conversation, on_activity, on_claim
                 )
         except TimeoutError:
             status = "timeout"
         except Exception:
             status = "service_unavailable"
-        claims = trace[-1].get("validated_claims", []) if status == "answered" else []
-        labels = {"fact": "Fakta", "recommendation": "Rekomendasi", "limitation": "Keterbatasan"}
-        lines = []
-        for claim in claims:
-            line = f"{labels[claim['kind']]}: {claim['text']} [{', '.join(claim['evidence'])}]"
-            lines.append(line)
-            if on_claim:
+        last = trace[-1] if trace else {}
+        streamed = last.get("action") == "stream_dns"
+        claims = last.get("validated_claims", []) if status == "answered" or streamed else []
+        if streamed:
+            selected = [evidence[key] for key in dict.fromkeys(
+                key for claim in claims for key in claim["evidence"])]
+        lines = [_claim_line(claim) for claim in claims]
+        if on_claim and not streamed:
+            for line in lines:
                 on_claim(line, selected)
         answer = "\n".join(lines)
         return {"status": status, "answer": answer, "claims": claims,
@@ -180,7 +191,7 @@ class Agent:
                 "evidence": selected, "trace": trace,
                 "seconds": round(perf_counter() - started, 4)}
 
-    async def _loop(self, question, trace, evidence, seen, calls, conversation, on_activity):
+    async def _loop(self, question, trace, evidence, seen, calls, conversation, on_activity, on_claim):
         if on_activity:
             on_activity("Memeriksa alat yang tersedia…")
         discovered = (await self.session.list_tools()).tools
@@ -302,7 +313,80 @@ class Agent:
                 continue
             await self._invoke_tool(decision.tool, decision.arguments, event,
                                     catalog, evidence, seen, on_activity)
+            if (self.stream_claims and self.review and on_claim and step < self.max_steps
+                    and " ".join(question.casefold().split()).rstrip("?.!") == DNS_STREAM_QUESTION
+                    and event.get("tool") == RAG and event.get("observations") and not event.get("error")):
+                streamed = {"step": step + 1, "action": "stream_dns", "validated_claims": []}
+                trace.append(streamed)
+                if on_activity:
+                    on_activity("Menghasilkan dan memeriksa klaim DNS…")
+                cited = {item["citation"]: item for item in event["observations"]}
+                return await self._stream_dns(question, cited, streamed, calls, on_activity, on_claim), []
         return "iteration_limit", []
+
+    async def _stream_dns(self, question, evidence, event, calls, on_activity, on_claim):
+        pending = asyncio.Queue()
+        started = perf_counter()
+
+        async def generate():
+            try:
+                async with aclosing(self.stream_claims(json.dumps(
+                    {"question": question, "evidence": evidence}
+                ))) as stream:
+                    async for raw_claim in stream:
+                        event["last_generated_claim_seconds"] = round(perf_counter() - started, 4)
+                        pending.put_nowait(raw_claim)
+                event["generation_seconds"] = round(perf_counter() - started, 4)
+                if on_activity:
+                    on_activity("Stream model DNS selesai.")
+            except Exception as error:
+                pending.put_nowait(error)
+            finally:
+                pending.put_nowait(None)
+
+        calls[0] += 1
+        producer = asyncio.create_task(generate())
+        event.update(review_calls=0, review_seconds=0.0)
+        try:
+            while (raw := await pending.get()) is not None:
+                if isinstance(raw, Exception):
+                    _record_model_failure(event, "planner_unavailable", raw, started)
+                    return "planner_unavailable"
+                try:
+                    claim = Claim.model_validate(raw)
+                except ValidationError:
+                    event["error"] = "invalid_claim"
+                    continue
+                if not valid_claims([claim], evidence):
+                    event["error"] = "invalid_claim" if set(claim.evidence) <= evidence.keys() else "invalid_citation"
+                    continue
+                selected = [evidence[key] for key in dict.fromkeys(claim.evidence)]
+                payload = json.dumps({"question": question, "claims": [claim.model_dump()],
+                                      "selected": selected, "incremental": True})
+                calls[0] += 1
+                event["review_calls"] += 1
+                review_started = perf_counter()
+                try:
+                    verdict = Review.model_validate_json(await self.review(payload))
+                except ValidationError:
+                    verdict = Review(supported=False)
+                except Exception as error:
+                    _record_model_failure(event, "review_unavailable", error, review_started)
+                    return "review_unavailable"
+                finally:
+                    event["review_seconds"] += perf_counter() - review_started
+                if not verdict.supported:
+                    event["error"] = "insufficient_support"
+                    continue
+                approved = claim.model_dump()
+                event["validated_claims"].append(approved)
+                event.setdefault("first_claim_seconds", round(perf_counter() - started, 4))
+                on_claim(_claim_line(approved), selected)
+            return "answered" if event["validated_claims"] and not event.get("error") else "refused"
+        finally:
+            producer.cancel()
+            with suppress(asyncio.CancelledError):
+                await producer
 
     async def _invoke_tool(self, name, args, event, catalog, evidence, seen, on_activity):
         schema = catalog.get(name, {}).get("schema")

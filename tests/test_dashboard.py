@@ -41,11 +41,8 @@ def test_stream_and_follow_up_use_session_context(dashboard, monkeypatch):
         assert any(frame[-1] == "MCP terhubung." for frame in frames[:-1])
         streamed = [frame for frame in frames[:-1]
                     if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"]
-        assert len(streamed) > 1
-        assert streamed[0][0][-1]["content"] != answer
-        assert streamed[-1][0][-1]["content"] == answer
-        assert "[E1.1]" not in streamed[0][0][-1]["content"]
-        assert "[E1.1]" in streamed[-1][0][-1]["content"]
+        assert [frame[0][-1]["content"] for frame in streamed] == [answer]
+        assert "https://example.com/dns" in streamed[0][3]
         final = frames[-1]
         assert final[0][-1]["content"] == answer
         assert "https://example.com/dns" in final[3]
@@ -74,13 +71,6 @@ def test_dashboard_launch_configuration_and_empty_input(dashboard):
             assert frames[-1][-1] == "Masukkan pertanyaan sepanjang 1–2000 karakter."
 
     asyncio.run(exercise())
-
-
-def test_validated_token_stream_preserves_exact_text(dashboard):
-    line = "Fakta: Periksa DNS klien. [E1.1]"
-    tokens = dashboard["validated_text_tokens"](line)
-    assert len(tokens) > 1
-    assert "".join(tokens) == line
 
 
 def test_interrupted_model_stream_restarts_without_partial_json():
@@ -392,37 +382,106 @@ def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, m
     asyncio.run(exercise())
 
 
-def test_multi_claims_stream_only_after_validation(dashboard, monkeypatch):
+@pytest.mark.parametrize("outcome", ["answered", "invalid_citation", "review_unavailable", "cancelled"])
+def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboard, monkeypatch, outcome):
+    import json
+    from types import SimpleNamespace
+
+    import httpx
+    from proyek_certan.agent_core import Agent
+    from proyek_certan.gemini import GeminiPlanner
+
     reply = dashboard["reply"]
-    item = {"citation": "E1.1", "tool": "search_knowledge", "text": "DNS resolver", "chunk_id": "dns"}
-
-    async def run(question, *, conversation, on_activity, on_claim):
-        on_activity("MCP terhubung.")
-        on_claim("Fakta: Periksa resolver. [E1.1]", [item])
-        on_claim("Rekomendasi: Uji konektivitas. [E1.1]", [item])
-        return {"status": "answered", "answer": "Fakta: Periksa resolver. [E1.1]\nRekomendasi: Uji konektivitas. [E1.1]",
-                "seconds": 0.1, "evidence": [item],
-                "trace": [{"step": 1, "observations": [item]}]}
-
-    monkeypatch.setitem(reply.__globals__, "run", run)
+    question = "Bagaimana cara mendiagnosis masalah DNS pada klien Windows?"
 
     async def exercise():
-        frames = [frame async for frame in reply("Diagnosis DNS", ([], []))]
-        streamed = [frame[0][-1]["content"] for frame in frames[:-1]
-                    if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant"]
-        assert len(streamed) > 2
-        panel_updates = [frame[3] for frame in frames[:-1]
-                         if isinstance(frame[3], str) and "[E1.1]" in frame[3]]
-        assert len(panel_updates) == 1
-        cancelled = reply("Diagnosis DNS", ([], []))
-        async for frame in cancelled:
-            if isinstance(frame[0], list) and frame[0][-1]["role"] == "assistant":
-                break
-        await cancelled.aclose()
-        with pytest.raises(StopAsyncIteration):
-            await anext(cancelled)
-        assert streamed[0].count("[E1.1]") == 0
-        assert streamed[-1].count("[E1.1]") == 2
-        assert frames[-1][0][-1]["content"].count("[E1.1]") == 2
+        release_second, stream_closed = asyncio.Event(), asyncio.Event()
+        reviewed, results = [], []
+
+        async def stream(**request):
+            async def chunks():
+                first = json.dumps({"kind": "fact", "text": "Periksa konfigurasi IP.", "evidence": ["E1.1"]})
+                second = json.dumps({"kind": "recommendation", "text": "Uji konektivitas.",
+                                     "evidence": ["E9.1" if outcome == "invalid_citation" and not results else "E1.2"]})
+                try:
+                    yield SimpleNamespace(text="[" + first[:-2])
+                    yield SimpleNamespace(text=first[-2:] + ",")
+                    await release_second.wait()
+                    yield SimpleNamespace(text=second + "]")
+                finally:
+                    stream_closed.set()
+            return chunks()
+
+        async def decide(payload):
+            return '{"action":"call","tool":"search_knowledge","arguments":{"query":"Windows DNS"}}'
+
+        async def retrieve(query):
+            return [{"chunk_id": "DOC02-0001", "text": "Periksa konfigurasi IP."},
+                    {"chunk_id": "DOC02-0002", "text": "Uji konektivitas."}]
+
+        async def list_tools():
+            return SimpleNamespace(tools=[])
+
+        async def review(payload):
+            reviewed.append(json.loads(payload)["claims"][0]["evidence"])
+            if outcome == "review_unavailable" and len(reviewed) == 2:
+                response = httpx.Response(503)
+                raise httpx.HTTPStatusError("provider unavailable", request=httpx.Request("POST", "https://example.test"),
+                                            response=response)
+            return '{"supported":true}'
+
+        planner = GeminiPlanner.__new__(GeminiPlanner)
+        planner.client = SimpleNamespace(models=SimpleNamespace(generate_content_stream=stream))
+
+        async def run(question, **kwargs):
+            result = await Agent(decide, SimpleNamespace(list_tools=list_tools), retrieve, review=review,
+                                 stream_claims=planner.stream_dns).run(question, **kwargs)
+            results.append(result)
+            return result
+
+        monkeypatch.setitem(reply.__globals__, "run", run)
+        async with asyncio.timeout(5):
+            frames = reply(question, ([], []))
+            async for first_frame in frames:
+                if isinstance(first_frame[0], list) and first_frame[0][-1]["role"] == "assistant":
+                    break
+            assert reviewed == [["E1.1"]]
+            assert not stream_closed.is_set()
+            assert first_frame[0][-1]["content"] == "Fakta: Periksa konfigurasi IP. [E1.1]"
+            assert "DOC02-0001" in first_frame[3] and "DOC02-0002" not in first_frame[3]
+            assert first_frame[1] == gr.skip()
+            if outcome == "cancelled":
+                await frames.aclose()
+                assert stream_closed.is_set() and not results
+                return
+
+            release_second.set()
+            remaining = [frame async for frame in frames]
+            final = remaining[-1]
+            stage = results[0]["trace"][-1]
+            assert stage["first_claim_seconds"] <= stage["last_generated_claim_seconds"] <= stage["generation_seconds"]
+            if outcome == "answered":
+                assert results[0]["status"] == "answered" and results[0]["model_calls"] == 4
+                second_frame = next(frame for frame in remaining[:-1] if isinstance(frame[0], list))
+                assert "Uji konektivitas. [E1.2]" in second_frame[0][-1]["content"]
+                assert "DOC02-0001" in second_frame[3] and "DOC02-0002" in second_frame[3]
+                assert final[1][1][0]["question"] == question
+                return
+
+            assert all("Uji konektivitas." not in frame[0][-1]["content"]
+                       for frame in remaining if isinstance(frame[0], list))
+            assert final[1][1] == []
+            assert "DOC02-0002" not in final[3]
+            assert final[0][-1]["content"].startswith(first_frame[0][-1]["content"])
+            if outcome == "invalid_citation":
+                assert stage["error"] == "invalid_citation"
+                assert reviewed == [["E1.1"]]
+            else:
+                assert results[0]["status"] == outcome and stage["http_status"] == 503
+                assert "Layanan pemeriksaan sitasi sedang tidak tersedia" in final[0][-1]["content"]
+
+            continued = [frame async for frame in reply(question, final[1])][-1]
+            assert results[-1]["status"] == "answered"
+            assert "Uji konektivitas. [E1.2]" in continued[0][-1]["content"]
 
     asyncio.run(exercise())

@@ -4,7 +4,6 @@ import asyncio
 from contextlib import suppress
 from html import escape
 import json
-import re
 from urllib.parse import urlsplit
 
 import gradio as gr
@@ -167,17 +166,22 @@ def activity_summary(events, evidence, *, model_calls=None):
         rows.append(f"| {step} | `{target}` | `{result}` | {citations or '—'} | {elapsed} |")
     if not rows:
         return "\n".join([*summary, "Tidak ada aktivitas agen yang tercatat."])
+    for event in events:
+        if event.get("action") == "stream_dns":
+            metrics = []
+            for key, label in (("first_claim_seconds", "Klaim pertama disetujui"),
+                               ("last_generated_claim_seconds", "Klaim terakhir diterima"),
+                               ("generation_seconds", "Stream model selesai")):
+                if key in event:
+                    metrics.append(f"{label}: {event[key]:.3f} dtk")
+            metrics.append(f"Panggilan reviewer DNS: {event.get('review_calls', 0)}")
+            summary.extend([" · ".join(metrics), ""])
     return "\n".join([
         *summary,
         "| Langkah | Aksi | Status | Bukti dirujuk | Planner | Alat | Reviewer |",
         "| --- | --- | --- | --- | --- | --- | --- |",
         *rows,
     ])
-
-
-def validated_text_tokens(line):
-    """Reveal approved text incrementally without exposing unreviewed model JSON."""
-    return re.findall(r"\S+\s*", line)
 
 
 async def reply(question, session):
@@ -196,7 +200,7 @@ async def reply(question, session):
 
     updates = asyncio.Queue()
     streamed_claims = []
-    panels_published = False
+    streamed_evidence = {}
 
     def publish_activity(message):
         updates.put_nowait(("activity", message))
@@ -216,20 +220,12 @@ async def reply(question, session):
                 break
             if kind == "claim":
                 line, evidence = update
-                approved = "\n".join(streamed_claims)
-                current = ""
-                for token in validated_text_tokens(line):
-                    current += token
-                    partial = f"{approved}\n{current}" if approved else current
-                    sources = gr.skip()
-                    operations = gr.skip()
-                    if not panels_published:
-                        sources, operations = source_panel(evidence), operation_panel(evidence)
-                        panels_published = True
-                    yield ([*turn, {"role": "assistant", "content": partial}],
-                           gr.skip(), gr.skip(), sources, gr.skip(),
-                           operations, "Mengalirkan teks tervalidasi…")
                 streamed_claims.append(line)
+                streamed_evidence.update((item["citation"], item) for item in evidence)
+                cited = list(streamed_evidence.values())
+                yield ([*turn, {"role": "assistant", "content": "\n".join(streamed_claims)}],
+                       gr.skip(), gr.skip(), source_panel(cited), gr.skip(),
+                       operation_panel(cited), "Menampilkan klaim tervalidasi…")
             else:
                 status = update
                 yield gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), gr.skip(), status
@@ -263,11 +259,17 @@ async def reply(question, session):
     else:
         status = "Tidak ada bukti yang cukup." if outcome == "refused" else "Permintaan gagal."
 
-    answer = response.get("answer") or STATUS_MESSAGES.get(outcome, REFUSAL)
+    answer = response.get("answer", "")
+    failure = STATUS_MESSAGES.get(outcome, REFUSAL)
     if (outcome == "review_unavailable" and events and events[-1].get("http_status") == 503
             and any(event.get("tool") == RAG and event.get("observations")
                     for event in events)):
-        answer = f"Dokumen ditemukan. {answer}"
+        failure = f"Dokumen ditemukan. {failure}"
+    if outcome != "answered":
+        if answer and events and events[-1].get("action") == "stream_dns":
+            answer = f"{answer}\n\nBagian berikutnya tidak ditampilkan. {failure}"
+        else:
+            answer = answer or failure
     if outcome in {"refused", "iteration_limit"}:
         errors = {event.get("error") for event in events}
         hints = {
