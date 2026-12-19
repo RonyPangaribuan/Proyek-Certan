@@ -306,6 +306,61 @@ diproses, **tetapi sesudah generasi Gemini berakhir**. Tumpang tindih
 tayangan dengan generasi live belum terbukti. Naskah rubrik T05 terpisah tidak
 ditemukan di repo atau Drive; kriteria di sini mengikuti brief tugas.
 
+## Verifikasi T05 Bagian 2 (19 Desember 2026)
+
+Branch `milestone-5`, SHA lokal yang diuji
+`4f4e384e9b104777afeee3817a5a215506203aa5`. Working tree bersih sebelum
+pengujian. Dashboard dijalankan dengan `uv run --locked python app.py`
+dan konfigurasi Gemini lokal; terminal mencetak `http://127.0.0.1:7861`.
+
+Pertanyaan DNS dikirim dari percakapan baru. Percobaan pertama berhasil
+menjalankan `search_knowledge`, tetapi reviewer menolak klaim
+(`insufficient_support`). Stream model berakhir pada 1,019 dtk; tidak ada
+klaim yang disetujui atau sitasi yang diterbitkan. Pengulangan dari
+percakapan baru menghasilkan dua klaim tervalidasi:
+
+| Pengukuran | Peristiwa | Waktu (dtk) |
+| --- | --- | ---: |
+| Server, sejak generasi DNS dimulai | Stream model berakhir | 1,074 |
+| Server, sejak generasi DNS dimulai | Klaim pertama disetujui | 1,610 |
+| Browser, sejak klik Kirim | Status “Stream model DNS selesai” terlihat | 5,946 |
+| Browser, sejak klik Kirim | Klaim konfigurasi IP dan kartu `[E1.4]` terlihat pada bingkai yang sama | 6,264 |
+| Browser, sejak klik Kirim | Klaim pengujian konektivitas menyusul, juga dengan `[E1.4]` | 6,931 |
+| Browser, sejak klik Kirim | Status akhir dan jejak server terlihat | 7,398 |
+
+Kartu `[E1.4] DNS troubleshooting guidance` dibuka di browser. Kutipan
+`DOC02-0001` memuat “client-side issues (such as IP configuration and
+network connectivity)”; halaman [Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance#client-side-issues)
+yang dibuka juga mencantumkan “IP configuration” dan “Network connectivity”
+pada bagian *Client-side issues*. Keduanya cocok dengan klaim yang tampil.
+
+**Kesimpulan untuk video:** klaim pertama tampil bersama sitasinya, 0,667 dtk
+sebelum klaim kedua di browser. Jejak server menunjukkan stream berakhir
+0,536 dtk sebelum review pertama lulus. Rekam pembaruan klaim bertahap,
+pembukaan kartu `[E1.4]`, dan perbandingan waktu di jejak; jangan menyatakan
+klaim tampil sebelum generasi Gemini berakhir. Tidak ada perubahan kode:
+`on_claim` sudah meneruskan klaim dan bukti yang lulus ke satu pembaruan.
+Payload reviewer tidak diubah karena pengukuran ini tidak mengisolasi
+biaya metadata dari durasi review.
+
+Suite terfokus `uv run --locked pytest -q tests/test_milestone4.py tests/test_dashboard.py`:
+50 lulus, termasuk tes yang menahan klaim kedua dan memeriksa klaim pertama
+beserta sitasinya sebelum stream berakhir.
+
+**Regresi live, satu sesi browser tanpa reset** (waktu dari klik Kirim):
+
+| Giliran | Status akhir browser | Hasil |
+| --- | ---: | --- |
+| UCS → CSP | 9,603 dtk | Kedua alat selesai. Klaim UCS mencantumkan `INC011` (`E1.1`); klaim CSP mencantumkan `TECH004` dan `SLOT_3` (`E2.1`), tetapi tidak mengulang ID insiden. |
+| Follow-up historis | 0,222 dtk | Gagal: “Belum ada rekomendasi UCS–CSP tervalidasi dalam sesi ini.” Nol panggilan model. |
+| DNS | 10,449 dtk | Lulus; klaim dan kartu `E1.2` terlihat pada 9,639 dtk, lalu klaim dan kartu baru `E1.6` pada 10,157 dtk. Jejak server: stream berakhir pada 1,099 dtk dan review pertama lulus pada 1,809 dtk. |
+
+`reviewed_first_assignment` mensyaratkan ID insiden, teknisi, dan slot
+dalam klaim yang sama dengan sitasi CSP. Jawaban UCS–CSP pada sesi ini
+memisahkan ID insiden dari klaim CSP, sehingga tidak memenuhi syarat
+penyimpanan konteks. Lulusnya DNS tidak berarti seluruh sesi lulus;
+follow-up historis belum siap diklaim lulus pada sesi ini.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.
