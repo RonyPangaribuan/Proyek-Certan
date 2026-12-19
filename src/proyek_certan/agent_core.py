@@ -365,7 +365,9 @@ class Agent:
                     {"question": question, "evidence": evidence}
                 ))) as stream:
                     async for raw_claim in stream:
-                        event["last_generated_claim_seconds"] = round(perf_counter() - started, 4)
+                        completed = round(perf_counter() - started, 4)
+                        event.setdefault("first_generated_claim_seconds", completed)
+                        event["last_generated_claim_seconds"] = completed
                         pending.put_nowait(raw_claim)
                 event["generation_seconds"] = round(perf_counter() - started, 4)
                 if on_activity:
@@ -413,7 +415,9 @@ class Agent:
                     _record_model_failure(event, "review_unavailable", error, review_started)
                     return "review_unavailable"
                 finally:
-                    event["review_seconds"] += perf_counter() - review_started
+                    review_finished = perf_counter()
+                    event["review_seconds"] += review_finished - review_started
+                    event.setdefault("first_review_finished_seconds", round(review_finished - started, 4))
                 if not verdict.supported:
                     event["error"] = "insufficient_support"
                     continue

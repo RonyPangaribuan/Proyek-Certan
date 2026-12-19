@@ -410,6 +410,61 @@ Untuk video, tunjukkan alur tiga giliran, rujukan historis, dan dua
 pembaruan DNS dengan sitasi. Publikasi bertahap terverifikasi, tetapi
 publikasi sebelum generasi selesai tidak terjadi pada pengukuran ini.
 
+## Uji klaim DNS pertama yang lebih ringkas (19 Desember 2026)
+
+Branch `milestone-5`, HEAD lokal `d17994aff8714b9befebecded09a5150907d7866`
+dengan patch working tree; hash blob diff kode dan tes
+`60d853b4822d50ca7292354fe2c2c788de2f21cd`. Prompt meminta satu pemeriksaan
+awal yang singkat dengan satu sitasi bila cukup. Isi dan pemeriksaan kedua
+tetap dipilih dari hasil retrieval. Tidak ada penundaan buatan atau panggilan
+model tambahan untuk membuat tayangan tumpang tindih dengan generasi.
+
+**Tes terskrip.** Stream test mengirim awal objek kedua saat review pertama
+masih menunggu, tetapi tidak menyelesaikan objek itu sebelum dashboard
+mengirim klaim dan kartu pertama. Ini membuktikan pembacaan stream tetap
+berjalan selama review. Sitasi palsu tidak dikirim ke reviewer; HTTP 503
+pada review kedua mempertahankan klaim dan kartu pertama beserta pesan
+jawaban parsial. Pembatalan menutup stream. Suite terfokus: 51 lulus;
+`git diff --check` lulus.
+
+**Live: dua percakapan DNS baru dan satu sesi regresi.** Waktu server (detik) berasal dari satu
+jam sejak generasi DNS dimulai. Angka positif pada kolom terakhir berarti
+klaim disetujui *sesudah* stream berakhir.
+
+| Uji | Klaim pertama lengkap | Review pertama selesai / disetujui | Stream berakhir | Selisih |
+| --- | ---: | ---: | ---: | ---: |
+| DNS mandiri 1 | 0,972 | 1,692 | 1,132 | +0,560 |
+| DNS mandiri 2 | 0,911 | 1,527 | 1,029 | +0,498 |
+| DNS dalam sesi regresi | 0,903 | 1,645 | 1,048 | +0,597 |
+
+Waktu browser (detik) diukur terpisah dari klik Kirim:
+
+| Uji | Indikator stream selesai | Klaim dan kartu pertama | Klaim kedua | Status akhir | Panggilan model |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DNS mandiri 1 | 7,918 | 8,496 | 9,181 | 9,843 | 4 |
+| DNS mandiri 2 | 5,904 | 6,388 | 7,008 | 7,580 | 4 |
+| DNS dalam sesi regresi | 6,570 | 7,156 | 7,811 | 8,206 | 4 |
+
+Ketiga giliran DNS selesai dengan MCP terhubung. Klaim pertama memeriksa
+konfigurasi IP; klaim kedua memeriksa konektivitas. Kartu `E1.2` (mandiri)
+dan `E1.4` (regresi) dibuka; keduanya menampilkan `DOC02-0001`. Bagian *Client-side issues*
+di [Microsoft Learn](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance#client-side-issues)
+mencantumkan kedua pemeriksaan tersebut.
+
+Dalam sesi regresi tanpa reset, UCS → CSP selesai pada 7,150 detik browser
+(tiga panggilan model), dengan jejak UCS `E1.1` lalu CSP `E2.1`. Follow-up
+selesai pada 0,234 detik, mengulang `INC011 → TECH004 → SLOT_3` dengan
+`G1-E1.1` dan `G1-E2.1`, tanpa panggilan model atau alat. DNS menyusul
+dan lulus; ketiga giliran pada sesi itu berhasil.
+
+**Kesimpulan:** objek pertama sudah lengkap sebelum stream berakhir, tetapi
+review belum selesai. Waktu dari objek lengkap ke persetujuan adalah 0,720,
+0,616, dan 0,742 detik; sisa stream hanya 0,160, 0,118, dan 0,145 detik.
+Dibanding baseline +0,595 detik, dua selisih lebih kecil dan satu hampir
+sama; sampel ini tidak membuktikan efek latensi patch. Pada ketiga uji,
+klaim terlihat sesudah indikator stream selesai. Yang siap direkam adalah
+tayangan klaim bertahap dengan sitasi, bukan tayangan selama generasi Gemini.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.

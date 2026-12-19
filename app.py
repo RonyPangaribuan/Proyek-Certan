@@ -134,7 +134,9 @@ def activity_summary(events, evidence, *, model_calls=None):
     for event in events:
         if event.get("action") == "stream_dns":
             metrics = []
-            for key, label in (("first_claim_seconds", "Klaim pertama disetujui"),
+            for key, label in (("first_generated_claim_seconds", "Klaim pertama lengkap"),
+                               ("first_review_finished_seconds", "Review pertama selesai"),
+                               ("first_claim_seconds", "Klaim pertama disetujui"),
                                ("last_generated_claim_seconds", "Klaim terakhir diterima"),
                                ("generation_seconds", "Stream model selesai")):
                 if key in event:

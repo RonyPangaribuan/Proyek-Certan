@@ -422,6 +422,7 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
 
     async def exercise():
         release_second, stream_closed = asyncio.Event(), asyncio.Event()
+        first_review_started, second_prefix_read = asyncio.Event(), asyncio.Event()
         reviewed, results = [], []
 
         async def stream(**request):
@@ -432,8 +433,11 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
                 try:
                     yield SimpleNamespace(text="[" + first[:-2])
                     yield SimpleNamespace(text=first[-2:] + ",")
+                    await first_review_started.wait()
+                    yield SimpleNamespace(text=second[:-2])
+                    second_prefix_read.set()
                     await release_second.wait()
-                    yield SimpleNamespace(text=second + "]")
+                    yield SimpleNamespace(text=second[-2:] + "]")
                 finally:
                     stream_closed.set()
             return chunks()
@@ -461,6 +465,8 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
                     "title": "DNS troubleshooting", "section": "Client-side issues",
                     "source_url": "https://example.test/dns",
                 }]
+                first_review_started.set()
+                await second_prefix_read.wait()
             if outcome == "review_unavailable" and len(reviewed) == 2:
                 response = httpx.Response(503)
                 raise httpx.HTTPStatusError("provider unavailable", request=httpx.Request("POST", "https://example.test"),
@@ -497,7 +503,10 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
             remaining = [frame async for frame in frames]
             final = remaining[-1]
             stage = results[0]["trace"][-1]
-            assert stage["first_claim_seconds"] <= stage["last_generated_claim_seconds"] <= stage["generation_seconds"]
+            assert (stage["first_generated_claim_seconds"] <= stage["first_review_finished_seconds"]
+                    <= stage["first_claim_seconds"] <= stage["last_generated_claim_seconds"]
+                    <= stage["generation_seconds"])
+            assert "Klaim pertama lengkap:" in final[4] and "Review pertama selesai:" in final[4]
             if outcome == "answered":
                 assert results[0]["status"] == "answered" and results[0]["model_calls"] == 4
                 second_frame = next(frame for frame in remaining[:-1] if isinstance(frame[0], list))
@@ -511,6 +520,7 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
             assert final[1][1] == []
             assert "DOC02-0002" not in final[3]
             assert final[0][-1]["content"].startswith(first_frame[0][-1]["content"])
+            assert "Bagian berikutnya tidak ditampilkan." in final[0][-1]["content"]
             if outcome == "invalid_citation":
                 assert stage["error"] == "invalid_citation"
                 assert reviewed == [["E1.1"]]
