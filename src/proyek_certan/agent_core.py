@@ -392,8 +392,16 @@ class Agent:
                     event["error"] = "invalid_claim" if set(claim.evidence) <= evidence.keys() else "invalid_citation"
                     continue
                 selected = [evidence[key] for key in dict.fromkeys(claim.evidence)]
+                review_sources = []
+                for item in selected:
+                    source = {key: item[key] for key in ("citation", "text", "source") if key in item}
+                    metadata = item.get("metadata") or {}
+                    source.update({key: metadata[key] for key in ("title", "section", "source_url")
+                                   if key in metadata})
+                    review_sources.append(source)
                 payload = json.dumps({"question": question, "claims": [claim.model_dump()],
-                                      "selected": selected, "incremental": True})
+                                      "selected": review_sources, "incremental": True},
+                                     ensure_ascii=False, separators=(",", ":"))
                 calls[0] += 1
                 event["review_calls"] += 1
                 review_started = perf_counter()

@@ -442,14 +442,25 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
             return '{"action":"call","tool":"search_knowledge","arguments":{"query":"Windows DNS"}}'
 
         async def retrieve(query):
-            return [{"chunk_id": "DOC02-0001", "text": "Periksa konfigurasi IP."},
+            return [{"chunk_id": "DOC02-0001", "text": "Periksa konfigurasi IP.",
+                     "source": "DNS guide", "similarity": 0.95,
+                     "metadata": {"title": "DNS troubleshooting", "section": "Client-side issues",
+                                  "source_url": "https://example.test/dns", "chunk_index": 1}},
                     {"chunk_id": "DOC02-0002", "text": "Uji konektivitas."}]
 
         async def list_tools():
             return SimpleNamespace(tools=[])
 
         async def review(payload):
-            reviewed.append(json.loads(payload)["claims"][0]["evidence"])
+            request = json.loads(payload)
+            citations = request["claims"][0]["evidence"]
+            reviewed.append(citations)
+            if citations == ["E1.1"]:
+                assert request["selected"] == [{
+                    "citation": "E1.1", "text": "Periksa konfigurasi IP.", "source": "DNS guide",
+                    "title": "DNS troubleshooting", "section": "Client-side issues",
+                    "source_url": "https://example.test/dns",
+                }]
             if outcome == "review_unavailable" and len(reviewed) == 2:
                 response = httpx.Response(503)
                 raise httpx.HTTPStatusError("provider unavailable", request=httpx.Request("POST", "https://example.test"),
@@ -475,6 +486,7 @@ def test_dns_stream_releases_a_cited_claim_while_model_is_still_running(dashboar
             assert not stream_closed.is_set()
             assert first_frame[0][-1]["content"] == "Fakta: Periksa konfigurasi IP. [E1.1]"
             assert "DOC02-0001" in first_frame[3] and "DOC02-0002" not in first_frame[3]
+            assert "https://example.test/dns" in first_frame[3]
             assert first_frame[1] == gr.skip()
             if outcome == "cancelled":
                 await frames.aclose()
