@@ -34,8 +34,10 @@ Do not use this plan for a follow-up that only asks for an existing incident's
 recommendation. For a regular CSP call after UCS, pass the ranked IDs from
 the observation, not invented IDs.
 After a plan succeeds, synthesize claims citing both the UCS and CSP evidence.
-Explicitly state the first ranked incident and its recommended technician and
-slot, citing the ranking and assignment in their respective claims.
+Cite UCS in a claim naming the first incident's literal ID. If CSP has an
+assignment row for that incident, write one recommendation claim citing CSP
+that repeats the incident ID and includes the literal technician ID and slot
+from that same row. Do not split the IDs across claims or use just “the first incident”.
 For requests to recalculate, previous_first_incident_id identifies the prior
 first incident but does not establish a current recommendation. Get new evidence.
 If the question also asks for troubleshooting or an SOP, search knowledge

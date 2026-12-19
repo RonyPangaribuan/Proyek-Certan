@@ -299,7 +299,9 @@ def test_reviewer_503_sdk_retry_in_dashboard(dashboard, monkeypatch, recovers):
     asyncio.run(exercise())
 
 
-def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, monkeypatch, tmp_path):
+@pytest.mark.parametrize("omit_incident", [False, True], ids=["complete", "retry-incomplete"])
+def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, monkeypatch, tmp_path,
+                                                                  omit_incident):
     import json
 
     from proyek_certan import agent_cli
@@ -309,6 +311,16 @@ def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, m
     seed(db)
     monkeypatch.setenv("CERTAN_OPERATIONS_DB", str(db))
     calls = []
+    tool_calls = []
+    reviews = []
+
+    call_tool = agent_cli.ClientSession.call_tool
+
+    async def record_tool(session, name, arguments):
+        tool_calls.append((name, arguments))
+        return await call_tool(session, name, arguments)
+
+    monkeypatch.setattr(agent_cli.ClientSession, "call_tool", record_tool)
 
     class Planner:
         requires_claims = True
@@ -335,11 +347,19 @@ def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, m
             claims = [{"kind": "recommendation", "evidence": [source["citation"]],
                        "text": f"Rekomendasi INC011 adalah {row['technician_id']} pada {row['slot']}."}]
             if not refresh:
+                if omit_incident and len(turn["trace"]) == 2:
+                    claims[0]["text"] = (f"Rekomendasi penugasan untuk insiden peringkat pertama "
+                                         f"adalah teknisi {row['technician_id']} pada {row['slot']}.")
+                elif omit_incident:
+                    failure = turn["trace"][-1]
+                    assert failure["error"] == "incomplete_first_assignment"
+                    assert all(value in failure["correction"] for value in ("INC011", "TECH004", "SLOT_3", "E2.1"))
                 claims.insert(0, {"kind": "fact", "text": "INC011 menjadi prioritas pertama.",
                                   "evidence": ["E1.1"]})
             return json.dumps({"action": "answer", "claims": claims})
 
         async def review(self, payload):
+            reviews.append(json.loads(payload)["claims"])
             return '{"supported":true}'
 
         async def close(self):
@@ -357,16 +377,21 @@ def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, m
         context = initial[1][1][-1]["assignment_context"]
         assert (context["incident_id"], context["technician_id"], context["slot"]) == (
             "INC011", "TECH004", "SLOT_3")
-        assert "**3**" in initial[4]
+        assert f"**{4 if omit_incident else 3}**" in initial[4]
+        assert len(reviews) == 1 and "INC011" in reviews[0][1]["text"]
+        assert [name for name, _ in tool_calls] == ["prioritize_incidents", "recommend_assignments"]
 
         history = await submit(followup, initial[1])
-        assert len(calls) == 2
+        assert len(calls) == 2 + omit_incident
+        assert len(reviews) == 1 and len(tool_calls) == 2
         assert "INC011) adalah TECH004 pada SLOT_3. [G1-E1.1, G1-E2.1]" in history[0][-1]["content"]
         assert "`rujukan sesi`" in history[4] and "**0**" in history[4]
         assert "[G1-E2.1] recommend_assignments" in history[5]
 
         refreshed = await submit("Hitung ulang rekomendasi terbaru untuk insiden pertama tadi.", history[1])
-        assert len(calls) == 4
+        assert len(calls) == 4 + omit_incident
+        assert tool_calls[-1] == ("recommend_assignments", {"incident_ids": ["INC011"]})
+        assert len(tool_calls) == 3 and len(reviews) == 2
         assert "`recommend_assignments` | `selesai` | E1.1" in refreshed[4]
         assert "INC011 adalah TECH001 pada SLOT_1. [E1.1]" in refreshed[0][-1]["content"]
         assert "[G1-" not in refreshed[0][-1]["content"]
@@ -377,7 +402,8 @@ def test_historical_first_assignment_uses_reviewed_session_evidence(dashboard, m
             assert reset[1][1] == []
             assert "Belum ada rekomendasi" in reset[0][-1]["content"]
             assert "G1-E2.1" not in reset[5]
-        assert len(calls) == 4
+        assert len(calls) == 4 + omit_incident
+        assert len(tool_calls) == 3 and len(reviews) == 2
 
     asyncio.run(exercise())
 

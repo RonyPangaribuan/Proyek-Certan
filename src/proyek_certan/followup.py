@@ -2,7 +2,7 @@
 import re
 from time import perf_counter
 
-from proyek_certan.agent_core import CSP, UCS, Claim, valid_claims
+from proyek_certan.agent_core import CSP, UCS, Claim, first_assignment_row, supports_first_assignment, valid_claims
 
 
 # Match a standalone historical lookup, not a request to recalculate, compare,
@@ -17,25 +17,16 @@ HISTORICAL_FIRST = re.compile(
 def reviewed_first_assignment(result):
     if result["status"] != "answered" or not result["trace"][-1].get("reviewed"):
         return None
-    claims = result["claims"]
+    claims = [Claim.model_validate(claim) for claim in result["claims"]]
     ranking = next((item for item in result["evidence"] if item["tool"] == UCS), None)
-    if not ranking or not ranking["data"].get("incident_ids"):
-        return None
-    first = ranking["data"]["incident_ids"][0]
-    if not any(ranking["citation"] in claim["evidence"] and
-               re.search(rf"\b{re.escape(first)}\b", claim["text"]) for claim in claims):
+    if not ranking:
         return None
     for source in result["evidence"]:
         if source["tool"] != CSP:
             continue
-        for row in source["data"].get("assignments", []):
-            if row["incident_id"] != first:
-                continue
-            identifiers = (first, row["technician_id"], row["slot"])
-            if any(source["citation"] in claim["evidence"] and all(
-                re.search(rf"\b{re.escape(value)}\b", claim["text"]) for value in identifiers
-            ) for claim in claims):
-                return {**row, "evidence": [ranking, source]}
+        row = first_assignment_row(ranking, source)
+        if row and supports_first_assignment(claims, ranking, source, row):
+            return {**row, "evidence": [ranking, source]}
     return None
 
 

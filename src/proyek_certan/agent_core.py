@@ -87,6 +87,25 @@ class Claim(BaseModel):
     evidence: list[str] = Field(min_length=1, max_length=8)
 
 
+def first_assignment_row(ranking: dict, recommendation: dict) -> dict | None:
+    ranked_ids = ranking["data"].get("incident_ids", [])
+    if not ranked_ids:
+        return None
+    return next((row for row in recommendation["data"].get("assignments", [])
+                 if row["incident_id"] == ranked_ids[0]), None)
+
+
+def supports_first_assignment(claims: list[Claim], ranking: dict, recommendation: dict, row: dict) -> bool:
+    incident, technician, slot = (row[key] for key in ("incident_id", "technician_id", "slot"))
+    ranked = any(ranking["citation"] in claim.evidence and re.search(rf"\b{re.escape(incident)}\b", claim.text)
+                 for claim in claims)
+    return ranked and any(
+        claim.kind == "recommendation" and recommendation["citation"] in claim.evidence
+        and all(re.search(rf"\b{re.escape(value)}\b", claim.text) for value in (incident, technician, slot))
+        for claim in claims
+    )
+
+
 def valid_claims(claims: list[Claim], evidence: dict) -> bool:
     """Require real citations and literal support for IDs and numerical values."""
     for claim in claims:
@@ -199,7 +218,7 @@ class Agent:
                    for tool in discovered if tool.annotations and tool.annotations.readOnlyHint
                    and tool.annotations.destructiveHint is False}
         catalog[RAG] = {"description": "Search external network knowledge documents", "schema": RAG_SCHEMA}
-        chain_citations = set()
+        chain_citations = ()
         while len(trace) < self.max_steps:
             step = len(trace) + 1
             context = {key: evidence[key] for key in chain_citations} | dict(list(evidence.items())[-24:])
@@ -246,7 +265,7 @@ class Agent:
                                         catalog, evidence, seen, on_activity)
                 if csp_event.get("error"):
                     return "refused", []
-                chain_citations = {f"E{step}.1", f"E{step + 1}.1"}
+                chain_citations = (f"E{step}.1", f"E{step + 1}.1")
                 continue
             if decision.action == "answer":
                 citations = decision.evidence
@@ -258,7 +277,7 @@ class Agent:
                 if 1 <= len(citations) <= 8 and all(key in evidence for key in citations):
                     selected = [evidence[key] for key in dict.fromkeys(citations)]
                     cited = {item["citation"]: item for item in selected}
-                    if not chain_citations <= cited.keys():
+                    if any(key not in cited for key in chain_citations):
                         event.update(error="incomplete_plan_evidence",
                                      correction="Cite and address both the UCS ranking and the CSP recommendation.")
                         continue
@@ -280,6 +299,18 @@ class Agent:
                             correction = "Remove selected citations not used by any claim, or cite them only where they directly support the claim."
                         event.update(error="invalid_claim", correction=correction)
                         continue
+                    if chain_citations:
+                        ranking, recommendation = (cited[key] for key in chain_citations)
+                        row = first_assignment_row(ranking, recommendation)
+                        if row and not supports_first_assignment(decision.claims, ranking, recommendation, row):
+                            event.update(
+                                error="incomplete_first_assignment",
+                                correction=(f"Cite {ranking['citation']} in a claim naming {row['incident_id']} as first. "
+                                            f"In one recommendation claim citing {recommendation['citation']}, "
+                                            f"include {row['incident_id']}, {row['technician_id']}, and {row['slot']} "
+                                            "from the same assignment row. Do not split or omit these IDs."),
+                            )
+                            continue
                     if self.review is not None:
                         if on_activity:
                             on_activity(f"Langkah {step}: memeriksa dukungan bukti dan sitasi…")

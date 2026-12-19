@@ -361,6 +361,55 @@ memisahkan ID insiden dari klaim CSP, sehingga tidak memenuhi syarat
 penyimpanan konteks. Lulusnya DNS tidak berarti seluruh sesi lulus;
 follow-up historis belum siap diklaim lulus pada sesi ini.
 
+## Perbaikan follow-up historis T05 (19 Desember 2026)
+
+Patch diuji di branch `milestone-5`, di atas HEAD lokal
+`ceaaaf74100749d200665b3ad9083830d8365958`. Commit tersebut hanya menambah
+catatan verifikasi di atas baseline `4f4e384`. Hash blob diff kode dan tes
+yang diuji: `4d926f4a12d76f6e6366e715923f1e12e5077de1`.
+
+**Penyebab dari sesi gagal.** Jejak menunjukkan UCS `E1.1` dan CSP `E2.1`
+selesai, lalu jawaban lolos review. Klaim UCS menamai `INC011` sebagai
+prioritas pertama. Klaim CSP menyebut “insiden peringkat pertama”,
+`TECH004`, dan `SLOT_3`, tetapi tidak memuat `INC011`. Akibatnya
+`reviewed_first_assignment` tidak mengembalikan hasil dan dashboard tidak
+menyimpan `assignment_context`. Follow-up bukan gagal karena reset atau
+karena alat tidak tersedia.
+
+**Perbaikan.** Planner diminta menuliskan satu klaim rekomendasi dengan
+sitasi CSP dan tiga ID dari baris yang sama. Pada rencana UCS → CSP,
+kandidat yang belum memenuhi syarat dikembalikan ke planner dengan
+koreksi berdasarkan bukti yang sudah diambil, tanpa memanggil ulang alat.
+Kandidat yang lengkap tetap harus lolos review sebelum dashboard menyimpan
+konteks. Jalur streaming DNS tidak diubah.
+
+**Bukti terskrip.** Reproduksi gagal sebelum patch karena
+`assignment_context` tidak ada. Setelah patch, tes menyuntikkan klaim CSP
+tanpa `INC011`, memeriksa bahwa klaim itu tidak sampai ke reviewer, dan
+memastikan klaim perbaikan lolos review. Follow-up mengembalikan
+`INC011 → TECH004 → SLOT_3` dengan `G1-E1.1` dan `G1-E2.1`, tanpa panggilan
+model atau UCS/CSP. Reset menghapus konteks. Permintaan hitung ulang
+memanggil CSP sekali dengan `INC011` dan mengembalikan `TECH001 → SLOT_1`
+menggunakan bukti baru `E1.1`, bukan rujukan sesi. Suite terfokus: 51 lulus;
+`git diff --check` lulus.
+
+**Bukti live.** Dashboard `uv run --locked python app.py` memakai Gemini,
+FastMCP, dan indeks lokal. Ketiga giliran lulus dalam satu sesi browser
+tanpa reset. Durasi browser dihitung dari klik Kirim:
+
+| Giliran | Selesai (dtk) | Jejak dan hasil |
+| --- | ---: | --- |
+| UCS → CSP | 7,961 | Status MCP terhubung; UCS `E1.1` selesai (0,17 dtk), lalu CSP `E2.1` (0,08 dtk). Klaim CSP menamai `INC011 → TECH004 → SLOT_3` dalam satu klaim. Tiga panggilan model, tanpa koreksi. |
+| Follow-up historis | 0,160 | `Rujukan sesi`; `INC011 → TECH004 → SLOT_3`, sitasi `G1-E1.1` dan `G1-E2.1`. Nol panggilan model dan tidak ada UCS/CSP baru di jejak. |
+| DNS | 8,160 | Status akhir MCP terhubung; `search_knowledge` (1,00 dtk). Klaim IP/konektivitas dan kartu `E1.1` tampil bersamaan pada 7,237 dtk; klaim cache DNS dan kartu baru `E1.6` menyusul pada 7,824 dtk. Kartu `E1.1` dibuka: `DOC02-0001`, *DNS troubleshooting guidance* (Microsoft Learn), menyebut “IP configuration” dan “Network connectivity” di bagian *Client-side issues*. |
+
+Pada browser, status akhir stream terlihat pada 6,804 dtk, sebelum klaim
+pertama. Pada jam server, sejak generasi DNS dimulai, stream berakhir pada
+1,128 dtk dan klaim pertama disetujui pada 1,547 dtk: selisih 0,419 dtk.
+Untuk video, tunjukkan alur tiga giliran, rujukan historis, dan dua
+pembaruan DNS dengan sitasi. Publikasi bertahap terverifikasi, tetapi
+publikasi sebelum generasi selesai tidak terjadi pada pengukuran ini.
+
 ## Alur video (maksimal 3 menit)
 
 - **0:00–0:20** — Tunjukkan dashboard, data sintetis, dan status MCP.
